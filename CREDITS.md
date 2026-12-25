@@ -178,4 +178,23 @@ The 2013 chat head pictures are from Facebook 3.1 for Android.
 
 ## Watermarks
 
-The marks of JBZD (two versions), KWEJK.pl (two versions) and Wiocha.pl belong to those sites. They were recovered from memes of 2015 to 2024 kept by the [Internet Archive](https://web.archive.org/). Their exact start and end dates are estimates.
+The marks of JBZD (two versions), KWEJK.pl (two versions), Wiocha.pl, Besty.pl, Chamsko.pl, Komixxy.pl, Memy.pl (two versions) and Paczaizm.pl belong to those sites. They were recovered from memes of 2013 to 2024 kept by the [Internet Archive](https://web.archive.org/). Their exact start and end dates are estimates.
+
+## Volume panels and pop-up notifications
+
+- Icons, sliders, backgrounds, sizes and colours are from each phone's own system files (Samsung, LG, Huawei, Xiaomi) and, for the Nexus, Pixel and Android 2.3 phones, Android's source code (Apache 2.0). The Messenger icon on the Xiaomi is from its Google Play page of 2019, kept by the Internet Archive.
+- Compared with real screenshots: the Android 7 pop-up and the Xiaomi volume panel. The others follow the files, without a screenshot of the same phone to compare with.
+- Assumptions: the exact shadows, the Galaxy S III panel without a title, the slider colour of the LG G2, and the Polish words on the notification buttons ("Lubię to", "Odpowiedz").
+
+## Scribbles
+
+- Messenger's rainbow brush: Messenger 143 (November 2017) and 222 (2019), class `RainbowBrush`: a round dot every 3 pixels, the first red and each next one a degree further in hue. It is not in version 115 (May 2017). Widths 6, 12, 18 and 28 dp, 12 at first; the colours of the plain pen are from version 222.
+- Messenger's earlier pen: version 80 (2016), `DrawingView` and `ColourPicker`: blue `#0084ff`, 12 dp, colours from a rainbow slider.
+- The phones' own editors: Samsung Smart Capture (Galaxy S8, Note 10, S24), Xiaomi Gallery (Redmi Note 5) and Google Markup (Pixel 3): their colours and pen sizes.
+- Not from files: where the finger goes; Samsung's pens are drawn as an even line although the real ones get thinner and thicker; the Galaxy S10 pen's width (taken from the S8); Pixel 6 and 8 use the pen of the Pixel 3.
+
+## Toasts, low battery warnings and the previous screenshot
+
+- Frames, icons, pictures, sizes, colours and the Polish words of the battery and screenshot messages are from each phone's own system files (Samsung, LG, Huawei, Xiaomi) and, for the Nexus, Pixel and Android 2.3 phones, Android's source code (Apache 2.0). The Messenger icon in the Android 12 to 14 toast is from its Google Play page of 2021, kept by the Internet Archive.
+- Low battery warnings that are left out: Redmi Note 5, LG G2, both Huawei phones, P40 Lite and Galaxy S24, because parts of theirs were not found. The previous screenshot is left out where the phone shows none, hides it before the next one, or its look was not found.
+- Not from files: the words of the toasts; which of its texts the Galaxy S III and S4 warning shows; the error colour of the Pixel 6 and 8; the shadows; the colour of the buttons beside the Pixel 6 thumbnail on a dark phone; the exact place of the P40 Lite thumbnail, and whether that phone hides it before the next screenshot. No screenshots of the same phones were compared.

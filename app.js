@@ -122,20 +122,10 @@ function oneUiProfile(id) {
   };
 }
 
-const MESSAGES = [
-  "siema", "co robisz?", "ej", "jesteś?", "gdzie jesteś", "oddzwoń", "pożycz 50 zł", "idziesz na piwo?",
-  "haha", "kiedy oddasz kasę", "ale jaja", "śpisz?", "no i co", "wyślij to zdjęcie", "mecz dzisiaj oglądasz?",
-  "zadzwoń jak będziesz mógł", "kup chleb jak będziesz wracał", "masz ładowarkę?", "jutro o której?",
-  "sprzedajesz jeszcze tego golfa?", "wbijaj na grilla", "co tam słychać", "będę za 5 min", "czemu nie odpisujesz",
-];
 // Group chats show who wrote it: "Seba: siema".
 const GROUP_NAMES = [
   "Seba", "Mati", "Kuba", "Młody", "Gruby", "Łysy", "Rudy", "Bartek", "Daro", "Krzychu", "Wujek Andrzej",
   "Karolina", "Ola", "Natalia", "Kinga", "Patryk", "Adrian", "Siwy", "Mama", "Paweł", "Zuza", "Misiek",
-];
-const GROUP_MESSAGES = [
-  ...MESSAGES, "kto dzisiaj wbija?", "ile osób będzie?", "kto ma auto?", "zrzutka po 20 zł", "kto dodał Mariusza",
-  "gdzie wy jesteście", "ja odpadam", "kto kieruje?", "niech ktoś odpisze", "zmieńcie nazwę grupy",
 ];
 
 // The "ministranci" group: an altar boy, then the priest.
@@ -190,11 +180,21 @@ function randomEvents() {
       left: chance(0.25),
       height: 0.08 + Math.random() * 0.7,
     },
-    text: pick(MESSAGES),
+    talk: randomTalk(),
+    volumeRoll: Math.random() * 100,
+    volumeLevel: Math.random(),
+    bannerRoll: Math.random() * 100,
+    lowRoll: Math.random() * 100,
+    toastRoll: Math.random() * 100,
+    toastPick: Math.random(),
+    lastShotRoll: Math.random() * 100,
+    limitRoll: Math.random(), // which of them stay when there are too many
+    others: sample(GROUP_NAMES, 2), // more people in a group without a name
+    scribble: { roll: Math.random() * 100, rainbowRoll: Math.random() * 100, penRoll: Math.random(), seed: int(1, 2 ** 31) },
     pickUpRoll: Math.random(),
     flowerRoll: Math.random() * 100,
     scroll: Math.random(), // how far a long operator name has scrolled
-    groupText: `${pick(GROUP_NAMES)}: ${pick(GROUP_MESSAGES)}`,
+    writer: pick(GROUP_NAMES),
     emojiRoll: Math.random(), // below 0.45: the message ends with an emoji
     emojiPick: Math.random(),
     facebookRoll: Math.random() * 100,
@@ -238,13 +238,12 @@ function randomPicture() {
 // the boy's message is on that one and the priest's on the next.
 function describe(profile, steps, settings, altar = -1) {
   const phone = PHONES[profile.phone];
-  let { time, battery } = profile.start;
+  let { time } = profile.start;
+  const batteries = batteryLevels(profile, steps, settings, profile.phone);
   let { wifiOn } = profile;
   let chat = null, found = -1;
   const views = steps.map((step, i) => {
     time += step.gap * 60000;
-    battery = Math.min(100, battery - step.gap * profile.drain + step.charge);
-    if (battery < 4) battery = step.rescue;
     if (step.switchWifi && !phone.wifiOnly) wifiOn = !wifiOn;
 
     let message = null;
@@ -268,7 +267,8 @@ function describe(profile, steps, settings, altar = -1) {
           unread: 1,
         };
       }
-      message = chat.group ? step.groupText : step.text;
+      message = talkText(step.talk, time, chat.group, chat.avatar, step.writer);
+      if (chat.group) message = `${step.writer}: ${message}`;
       const ending = step.emojiRoll < 0.45 && lastEmoji(EMOJI_ENDINGS, phone.emoji, step.emojiPick);
       if (chat.avatar === "phoneCall/0" && step.pickUpRoll < 0.9) message = "odbierz";
       else if (ending) message += ` ${ending}`;
@@ -277,6 +277,33 @@ function describe(profile, steps, settings, altar = -1) {
     }
 
     const { manual = {} } = step; // values the user typed in
+    let shown = manual.message === undefined ? chat && { ...chat, message }
+      : manual.message && { group: false, avatar: step.chat.avatar, left: step.chat.left, height: step.chat.height, unread: 1, ...chat, message: manual.message };
+    // What else is on the screen. When it is too much, some of it stays away.
+    const battery = batteries[i], asked = (field, roll) => manual[field] === undefined ? roll : manual[field] !== "no" && manual[field] !== "none" && manual[field] !== "" && manual[field] !== false;
+    const wants = {
+      banner: hasBanners(profile.phone) && asked("banner", settings.messages && !manual.message && step.bannerRoll < settings.bannerChance),
+      volume: asked("volume", step.volumeRoll < settings.volumeChance),
+      low: Boolean(LOW_BATTERY[profile.phone]) && asked("low", battery.low),
+      toast: asked("toast", step.toastRoll < settings.toastChance),
+      lastShot: Boolean(LAST_SHOT[profile.phone]) && asked("lastShot", step.lastShotRoll < settings.lastShotChance),
+    };
+    const there = choosePopups(profile.phone, Object.keys(wants).filter(id => wants[id]), Object.keys(manual), step.limitRoll, settings.limit);
+    // The same message as a pop-up instead of a chat head.
+    let banner = null;
+    if (there.has("banner")) {
+      const isNew = shown && shown.message, group = Boolean(isNew && shown.group), avatar = isNew ? shown.avatar : step.chat.avatar;
+      const ministranci = avatar.startsWith("church/");
+      banner = {
+        avatar,
+        name: ministranci ? "ministranci" : group ? [step.writer, ...step.others.filter(name => name !== step.writer)].join(", ") : step.writer,
+        message: manual.banner || (isNew ? shown.message : talkText(step.talk, time, false, avatar, step.writer)),
+      };
+      shown = null;
+    }
+    const notches = volumeSteps(profile.phone);
+    let volume = there.has("volume") ? manual.volume === undefined ? step.volumeLevel : manual.volume / 100 : null;
+    if (volume !== null) volume = Math.round(volume * notches) / notches;
     const date = new Date(manual.time || time + step.second * 1000);
     // This photo viewer looked like this from the start of reactions until about 2019.
     const post = date >= FACEBOOK_FROM && date < FACEBOOK_TO
@@ -287,8 +314,8 @@ function describe(profile, steps, settings, altar = -1) {
       time: date.getTime(),
       hour: date.getHours(),
       minute: date.getMinutes(),
-      battery: manual.battery ?? Math.round(battery),
-      charging: manual.charging ?? ((step.charge > 0 || Boolean(profile.tethered)) && battery < 99),
+      battery: manual.battery ?? Math.min(there.has("low") ? 15 : 100, Math.round(battery.level)),
+      charging: manual.charging ?? (!there.has("low") && (battery.charged || Boolean(profile.tethered)) && battery.level < 99),
       facebook: post && {
         ...post,
         reactions: date >= FLOWER_FROM && step.flowerRoll < settings.flowerChance
@@ -302,8 +329,13 @@ function describe(profile, steps, settings, altar = -1) {
         ? { carrier: `${profile.stayHomeCarrier} #ZostanWDomu` } : {}),
       ...(manual.carrier ? { carrier: manual.carrier } : {}),
       scroll: step.scroll,
-      chat: manual.message === undefined ? chat && { ...chat, message }
-        : manual.message && { group: false, avatar: step.chat.avatar, left: step.chat.left, height: step.chat.height, unread: 1, ...chat, message: manual.message },
+      chat: shown,
+      banner,
+      volume,
+      low: there.has("low"),
+      toast: there.has("toast") ? manual.toast || TOASTS[Math.floor(step.toastPick * TOASTS.length)] : null,
+      lastShot: there.has("lastShot"),
+      scribble: scribbleFor(step.scribble, profile.phone, date, manual.scribble),
     };
   });
   return altar < 0 && found >= 0 ? describe(profile, steps, settings, Math.max(0, Math.min(found, steps.length - 2))) : views;
@@ -361,7 +393,7 @@ async function loadAssets() {
   const others = [["Droid", "Droid", "400"], ["Droid", "DroidBold", "700"], ["Choco", "Choco", "400"], ["Cool", "Cool", "400"], ["Rosemary", "Rosemary", "400"], ["Condensed", "Condensed", "400"], ["Google", "Google", "500"]]
     .map(([family, file, weight]) => new FontFace(family, `url(${PHONE_FONTS[file]})`, { weight }));
   for (const face of await Promise.all([font, ...others].map(face => face.load()))) document.fonts.add(face);
-  await Promise.all([...Object.values(MARKS), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
+  await Promise.all([...Object.values(MARKS), ...Object.values(POPUPS), ...Object.values(EXTRAS), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
     .map(async asset => images.set(asset, await loadImage(asset.src))));
 }
 
@@ -481,6 +513,7 @@ function drawChat(ctx, view, top, room) {
     ctx.shadowBlur = 0.25 * k;
     ctx.shadowOffsetY = -1;
     richText(ctx, view, text, size, left + (chat.left ? far : near), bubbleTop + 7 * k + size * 1.056, "#fff");
+    spot("message", left + (chat.left ? far : near), bubbleTop + 7 * k, measure(text), size * 1.33);
     shadow(false);
   } else if (chat.message) {
     const size = 16 * k, line = 18.7 * k;
@@ -513,7 +546,11 @@ function drawChat(ctx, view, top, room) {
     shadow(false);
     ctx.fillStyle = "#fff";
     lines.forEach((text, i) => richText(ctx, view, text, size, left + 9.15 * k, bubbleTop + 23.6 * k + i * line, "#fff"));
+    spot("message", left + 9.15 * k, bubbleTop + 8.2 * k, w - 18.3 * k, lines.length * line);
+    const sender = chat.group && lines[0].indexOf(":") + 1;
+    if (sender) spot("name", left + 9.15 * k, bubbleTop + 8.2 * k, measure(lines[0].slice(0, sender)), line);
   }
+  spot("face", x - radius, y - radius, radius * 2, radius * 2, true);
 
   shadow(!old); // the old one has its shadow in the picture
   ctx.fillStyle = "#fff";
@@ -626,6 +663,7 @@ function drawScreenshot(photo, phone, theme, layout) {
   for (const [name, x] of [["recent", 208], ["home", 466], ["back", 726]]) {
     drawIcon(ctx, SYSTEM[name], x - size / 2, navY - size / 2, size, size, theme.nav);
   }
+  drawPopups(ctx, phone, STATUS_H, canvas.height);
   return canvas;
 }
 
@@ -729,6 +767,12 @@ function drawPhoneBar(ctx, view, colors) {
     ctx.letterSpacing = "0px";
     return w;
   };
+
+  if (view.lastShot && LAST_SHOT[view.phone] === "ticker") {
+    drawTicker(ctx, view, k, mid);
+    ctx.restore();
+    return;
+  }
 
   const battery = space => {
     x -= space * k;
@@ -1007,6 +1051,7 @@ function drawFacebook(ctx, view, top, bottom) {
   ctx.fillStyle = "#fff";
   ctx.textAlign = "left";
   richText(ctx, view, post.caption, 14 * k, 24 * k, bottom - 94.1 * k, "#fff");
+  spot("caption", 24 * k, bottom - 107 * k, richText(ctx, view, post.caption, 14 * k), 17 * k);
 
   const counts = bottom - 66.1 * k;
   post.reactions.forEach((name, i) => put(fb[`r_${name}`], 20 + i * 16, counts, 16));
@@ -1054,6 +1099,7 @@ function drawPhone(photo, view) {
   if (view.chat) drawChat(ctx, view, bar, room);
   drawPhoneBar(ctx, view, colors);
   drawPhoneButtons(ctx, view, colors, height);
+  drawPopups(ctx, view, bar, height);
   return canvas;
 }
 
@@ -1103,7 +1149,7 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, facebookChance: 30, messengerChance: 15, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, volumeChance: 5, lowChance: 5, toastChance: 5, lastShotChance: 5, limit: 1, scribbleChance: 10, rainbowChance: 50, facebookChance: 30, messengerChance: 15, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
 settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
 if (!settings.eras.length) settings.eras = DEFAULTS.eras;
@@ -1437,16 +1483,18 @@ async function make(shot) {
   await Promise.all([ready, shot.opening]);
   while (shot.photo && shot.made !== shot.wanted) {
     const { view, wanted } = shot;
-    for (const avatar of [view.chat?.avatar, ...(view.frame?.pictures || [])]) {
+    for (const avatar of [view.chat?.avatar, view.banner?.avatar, ...(view.frame?.pictures || [])]) {
       if (!avatar || images.has(avatar)) continue;
       const [category, index] = avatar.split("/");
       images.set(avatar, await loadImage(AVATARS[category][index]));
     }
     await loadEmoji(PHONES[view.phone].emoji);
     const photo = await photoFor(shot, view);
+    spots = [];
     const canvas = PHONES[view.phone].oneui
       ? drawScreenshot(photo, view, THEMES[view.theme], view.layout)
       : drawPhone(photo, view);
+    drawScribble(canvas, view);
     const blob = await toFile(canvas, view);
     canvas.width = canvas.height = 0; // Safari holds on to canvas memory otherwise
     if (!blob) throw new Error("A photo is too tall for this browser. Use Full screen in Settings.");
@@ -1727,7 +1775,7 @@ function nudge(by) {
   moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
 }
 
-const CHANCES = ["messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", "webChance", "googleChance", "markChance"];
+const CHANCES = ["scribbleChance", "rainbowChance", "bannerChance", "volumeChance", "lowChance", "toastChance", "lastShotChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", "webChance", "googleChance", "markChance"];
 
 const tripsText = n => n ? `${n} ${n === 1 ? "time" : "times"}` : "never, original file";
 
@@ -1736,11 +1784,12 @@ function showSettings() {
   $("theme").value = settings.theme;
   $("trips").value = settings.trips;
   $("tripsText").textContent = tripsText(settings.trips);
+  if (document.activeElement !== $("limit")) $("limit").value = settings.limit;
   $("messages").checked = settings.messages;
   for (const box of document.querySelectorAll("[data-era]")) box.checked = settings.eras.includes(box.dataset.era);
   for (const id of CHANCES) {
     $(id).value = settings[id];
-    $(id).disabled = ["messageChance", "groupChance", "altarChance", "frenchChance"].includes(id) && !settings.messages;
+    $(id).disabled = ["messageChance", "groupChance", "altarChance", "frenchChance", "dirtyChance", "typoChance", "bannerChance"].includes(id) && !settings.messages;
     $(`${id}Text`).textContent = `${settings[id]}%`;
   }
 }
@@ -1763,6 +1812,14 @@ $("eras").append(...ERAS.map(([id, label]) => {
   };
   return element("label", "", label, box);
 }));
+
+$("limit").oninput = () => {
+  const n = $("limit").valueAsNumber;
+  if (!(n >= 0)) return;
+  settings.limit = Math.min(5, Math.floor(n));
+  updateSoon();
+};
+$("limit").onchange = () => { $("limit").value = settings.limit; writeSettings(); };
 
 for (const id of ["layout", "theme", "trips", "messages", ...CHANCES]) {
   const input = $(id);
@@ -1917,6 +1974,7 @@ function toggleEdit(open = $("edit").hidden) {
 }
 
 $("editPhone").append(...Object.entries(PHONES).map(([id, { name }]) => new Option(name, id)));
+$("toasts").append(...TOASTS.map(text => new Option("", text)));
 $("editMark").append(...Object.entries(MARK_NAMES).map(([id, name]) => new Option(name, id)));
 
 function showEdit() {
@@ -1932,6 +1990,18 @@ function showEdit() {
   set("editCarrier", view.carrier || "");
   set("editMessage", view.chat?.message || "");
   $("editMessage").closest("label").hidden = PHONES[view.phone].chat === false;
+  $("editBanner").closest("label").hidden = !hasBanners(view.phone);
+  set("editBanner", view.banner?.message || "");
+  set("editVolume", view.volume === null ? "none" : Math.round(view.volume * 4) * 25);
+  $("editLow").closest("label").hidden = !LOW_BATTERY[view.phone];
+  $("editLow").value = view.low ? "yes" : "no";
+  set("editToast", view.toast || "");
+  $("editLastShot").closest("label").hidden = !LAST_SHOT[view.phone];
+  $("editLastShot").value = view.lastShot ? "yes" : "no";
+  $("editScribble").disabled = !canScribble(view);
+  $("editScribble").replaceChildren(new Option(canScribble(view) ? "None" : "Nothing to hide here", "none"),
+    ...canScribble(view) ? scribblesFor(view.phone, view.time).map(id => new Option(SCRIBBLES[id], id)) : []);
+  $("editScribble").value = canScribble(view) && view.scribble?.kind || "none";
   // Only the apps whose design from that date is known.
   $("editOpened").replaceChildren(new Option("Gallery", "gallery"), ...Object.entries(FRAMES)
     .filter(([id]) => frameFits(id, view.time)).map(([id, { name }]) => new Option(name, id)));
@@ -1970,8 +2040,14 @@ $("editSignal").onchange = e => setManual("signal", Number(e.target.value));
 $("editWifi").onchange = e => setManual("wifi", Number(e.target.value));
 $("editCarrier").oninput = e => setManual("carrier", e.target.value);
 $("editMessage").oninput = e => setManual("message", e.target.value);
+$("editBanner").oninput = e => setManual("banner", e.target.value);
+$("editVolume").onchange = e => setManual("volume", e.target.value === "none" ? "none" : Number(e.target.value));
+$("editLow").onchange = e => setManual("low", e.target.value);
+$("editToast").oninput = e => setManual("toast", e.target.value.trim());
+$("editLastShot").onchange = e => setManual("lastShot", e.target.value);
 $("editOpened").onchange = e => setManual("opened", e.target.value);
 $("editUrl").oninput = e => setManual("url", e.target.value.trim());
+$("editScribble").onchange = e => setManual("scribble", e.target.value);
 $("editMark").onchange = e => setManual("mark", e.target.value);
 $("addMessenger").onclick = () => setRoute([...route(), messengerPass(route().length ? pick(SCREENS) : PHONES[viewing.view.phone].screen)]);
 $("addFacebook").onclick = () => setRoute([...route(), facebookPass(viewing.view.time, Math.random())]);

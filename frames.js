@@ -25,6 +25,8 @@ const HOSTS = [
   [["2018-01-01", "2100-01-01"], d => `https://i1.kwejk.pl/k/obrazki/${d}/${letters(16)}.jpg`],
   [["2012-01-01", "2018-06-01"], () => { const h = hex(32); return `http://img.wiocha.pl/images/${h[0]}/${h[1]}/${h}.jpg`; }],
   [["2018-06-01", "2021-01-01"], () => { const h = hex(32); return `https://img.wiocha.pl/images/${h[0]}/${h[1]}/${h}.jpg`; }],
+  [["2015-12-01", "2018-06-01"], () => { const n = String(int(3725000, 3900000)); return `http://img.besty.pl/images/${n.slice(0, 3)}/${n.slice(3, 5)}/${n}.jpg`; }],
+  [["2018-06-01", "2100-01-01"], () => { const n = String(int(3940000, 4150000)); return `https://img.besty.pl/images/${n.slice(0, 3)}/${n.slice(3, 5)}/${n}.jpg`; }],
   [["2010-01-01", "2016-06-01"], () => `http://i.imgur.com/${letters(7)}.jpg`],
   [["2016-06-01", "2100-01-01"], () => `https://i.imgur.com/${letters(7)}.jpg`],
   [["2014-06-01", "2100-01-01"], () => `https://scontent-waw1-1.xx.fbcdn.net/v/t1.0-9/${digits(8)}_${digits(15)}_${digits(19)}_n.jpg?oh=${hex(32)}`],
@@ -36,7 +38,7 @@ const HOSTS = [
 // Where Google found the picture.
 const SOURCES = [
   ["jbzd.com.pl", "JBZD.com.pl"], ["kwejk.pl", "KWEJK.pl"], ["demotywatory.pl", "Demotywatory.pl"], ["www.wiocha.pl", "Wiocha.pl"],
-  ["joemonster.org", "Joe Monster"], ["www.wykop.pl", "Wykop.pl"], ["besty.pl", "Besty.pl"], ["memy.pl", "Memy.pl"], ["www.pinterest.com", "Pinterest"],
+  ["joemonster.org", "Joe Monster"], ["www.wykop.pl", "Wykop.pl"], ["besty.pl", "Besty.pl"], ["memy.pl", "Memy.pl"], ["komixxy.pl", "Komixxy.pl"], ["chamsko.pl", "Chamsko.pl"], ["paczaizm.pl", "Paczaizm.pl"], ["www.pinterest.com", "Pinterest"],
 ];
 const FRIENDS = ["Kasia Nowak", "Michał Wiśniewski", "Ola Wójcik", "Kuba Kamiński", "Patryk Zieliński", "Natalia Mazur", "Bartek Krawczyk", "Zuza Dudek", "Damian Pawlak", "Wiktoria Król"];
 
@@ -140,7 +142,9 @@ function drawFrame(ctx, view, photo, k, top, bottom) {
     const sent = new Date(view.time - frame.ago * 60000), clock = `${pad(sent.getHours())}:${pad(sent.getMinutes())}`;
     const today = sent.toDateString() === new Date(view.time).toDateString();
     const when = today ? clock : `${sent.getDate()} ${MONTHS[sent.getMonth()]}, ${clock}`;
-    write(frame.friend, 46, y + 13, 14, "#fff", { weight: 700, width: W - 130 });
+    const name = write(frame.friend, 46, y + 13, 14, "#fff", { weight: 700, width: W - 130 });
+    spot("name", 46 * k, top + (y - 1) * k, name * k, 18 * k);
+    spot("face", 5 * k, top + y * k, 34 * k, 34 * k, true);
     if (old) write(when, W - 7, y + 11.5, 12, "#adadad", { align: "right" });
     else {
       write(when, 46, y + 29, 12, "#adadad");
@@ -277,6 +281,15 @@ function marksFor(step, time, manual) {
 // Each site shrank pictures to its own width first, so the mark's size follows the picture's width.
 function drawMark(canvas, id) {
   const mark = MARKS[id], k = canvas.width / mark.page, ctx = canvas.getContext("2d"), w = mark.w * k, h = mark.h * k;
+  if (mark.strip) { // this site adds a black strip below the picture
+    const [copy, c] = newCanvas(canvas.width, canvas.height);
+    c.drawImage(canvas, 0, 0);
+    canvas.height += Math.round(mark.strip * k);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(copy, 0, 0);
+    copy.width = copy.height = 0;
+  }
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(images.get(mark), canvas.width - w - mark.right * k, mark.middle ? (canvas.height - h) / 2 : canvas.height - h - mark.bottom * k, w, h);
+  const x = mark.center ? (canvas.width - w) / 2 : canvas.width - w - mark.right * k;
+  ctx.drawImage(images.get(mark), x, mark.middle ? (canvas.height - h) / 2 : canvas.height - h - mark.bottom * k, w, h);
 }

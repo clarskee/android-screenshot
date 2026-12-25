@@ -76,6 +76,12 @@
       <input id="messageChance" type="range" min="0" max="100" step="5"></label>
     <label class="range">From a group chat <span id="groupChanceText"></span>
       <input id="groupChance" type="range" min="0" max="100" step="5"></label>
+    <label class="range">Dirty messages <span id="dirtyChanceText"></span>
+      <input id="dirtyChance" type="range" min="0" max="100" step="5"></label>
+    <label class="range">Typos <span id="typoChanceText"></span>
+      <input id="typoChance" type="range" min="0" max="100" step="5"></label>
+    <label class="range">As a pop-up notification <span id="bannerChanceText"></span>
+      <input id="bannerChance" type="range" min="0" max="100" step="5"><small>Android 5 and newer</small></label>
     <label class="range">Group is "ministranci" <span id="altarChanceText"></span>
       <input id="altarChance" type="range" min="0" max="100" step="1"></label>
     <label class="range">French flag on the picture <span id="frenchChanceText"></span>
@@ -95,7 +101,21 @@
       <input id="flowerChance" type="range" min="0" max="100" step="5"><small>Facebook posts from May 2016</small></label>
   </section>
   <section>
-    <h3>Status bar</h3>
+    <h3>On the screen</h3>
+    <label class="range">Scribbled over <span id="scribbleChanceText"></span>
+      <input id="scribbleChance" type="range" min="0" max="100" step="5"><small>Messages, faces and names, from October 2014</small></label>
+    <label class="range">Scribble is the rainbow one <span id="rainbowChanceText"></span>
+      <input id="rainbowChance" type="range" min="0" max="100" step="5"><small>Messenger, from the end of 2017</small></label>
+    <label class="range">Volume slider <span id="volumeChanceText"></span>
+      <input id="volumeChance" type="range" min="0" max="100" step="5"></label>
+    <label class="range">Low battery warning <span id="lowChanceText"></span>
+      <input id="lowChance" type="range" min="0" max="100" step="5"><small>Once per phone, when it gets to 15%</small></label>
+    <label class="range">Toast <span id="toastChanceText"></span>
+      <input id="toastChance" type="range" min="0" max="100" step="5"><small>“Zapisano zdjęcie”, “Brak połączenia z internetem”…</small></label>
+    <label class="range">Previous screenshot <span id="lastShotChanceText"></span>
+      <input id="lastShotChance" type="range" min="0" max="100" step="5"><small>Its thumbnail or “Zapisywanie zrzutu ekranu...”, on phones that had one</small></label>
+    <label>Most at once <input id="limit" type="number" min="0" max="5" step="1" inputmode="numeric"></label>
+    <p class="hint">Counts the volume slider, pop-ups, battery warning, toast and previous screenshot.</p>
     <label class="range">#ZostanWDomu <span id="stayHomeChanceText"></span>
       <input id="stayHomeChance" type="range" min="0" max="100" step="5"><small>Huawei P40 Lite, spring 2020</small></label>
   </section>
@@ -144,6 +164,13 @@
     <label>Wi-Fi <select id="editWifi"><option value="0">Off</option><option value="1">1 of 4</option><option value="2">2 of 4</option><option value="3">3 of 4</option><option value="4">4 of 4</option></select></label>
     <label>Operator <input id="editCarrier" type="text" maxlength="40" autocomplete="off"></label>
     <label>Message <input id="editMessage" type="text" placeholder="None" autocomplete="off"></label>
+    <label>Pop-up <input id="editBanner" type="text" placeholder="None" autocomplete="off"></label>
+    <label>Volume <select id="editVolume"><option value="none">Not shown</option><option value="0">Silent</option><option value="25">Low</option><option value="50">Half</option><option value="75">High</option><option value="100">Full</option></select></label>
+    <label>Battery warning <select id="editLow"><option value="no">Not shown</option><option value="yes">Shown</option></select></label>
+    <label>Toast <input id="editToast" type="text" list="toasts" placeholder="None" maxlength="90" autocomplete="off"></label>
+    <datalist id="toasts"></datalist>
+    <label>Previous screenshot <select id="editLastShot"><option value="no">Not shown</option><option value="yes">Shown</option></select></label>
+    <label>Scribble <select id="editScribble"></select></label>
     <label>Open in <select id="editOpened"></select></label>
     <label>Address <input id="editUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <label>Watermark <select id="editMark"><option value="none">None</option></select></label>
@@ -174,6 +201,12 @@
 <script src="marks.js"></script>
 <script src="jpeg.js"></script>
 <script src="frames.js"></script>
+<script src="messages.js"></script>
+<script src="popup-assets.js"></script>
+<script src="popups.js"></script>
+<script src="extras-assets.js"></script>
+<script src="extras.js"></script>
+<script src="scribble.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
