@@ -1,0 +1,55 @@
+AI-Assisted License, version 1.0
+
+Copyright (c) 2026 clarskee
+
+1. Permission
+
+Permission is granted, free of charge, to anyone who obtains a copy of this
+software (the "Software") to use, copy, modify, publish and distribute it,
+including commercially, on the conditions below.
+
+2. Conditions
+
+a) Changes must be AI-assisted. You may modify the Software, or publish a fork
+   or other modified version of it, only if an artificial intelligence tool
+   helped to make the modifications. Help means that the tool wrote, rewrote or
+   reviewed at least part of the modifications themselves.
+
+b) Say so. A published modified version must state, in its README or its commit
+   messages, that it was made with AI assistance and which tool was used.
+
+c) Contributions. Pull requests and other contributions to the original project
+   are accepted only if they are AI-assisted as described in (a) and (b). By
+   sending one, you confirm that it is, that you have the right to send it, and
+   that it may be distributed under this license.
+
+d) Keep this notice. Every copy or substantial part of the Software must include
+   the copyright notice above and this license.
+
+Using the Software, and copying or distributing it unmodified, does not require
+AI assistance.
+
+3. Material from others
+
+This license covers only the original code and text of this project. Icons,
+fonts, photos, logos, trademarks and other third-party material in the
+repository belong to their owners and stay under their own terms. See CREDITS.md.
+
+4. Rights this license does not limit
+
+Nothing here limits rights that you have by law, or that the terms of a hosting
+service, such as GitHub, give its users.
+
+5. Ending
+
+These permissions end if you break the conditions. They return if you correct
+this within 30 days of finding out.
+
+6. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
