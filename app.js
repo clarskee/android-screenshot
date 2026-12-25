@@ -195,6 +195,7 @@ function randomEvents() {
     tintRoll: Math.random() * 100,
     keyboardRoll: Math.random() * 100,
     keyboardCapital: chance(0.6), // an empty field starts with a capital letter
+    keyboardWords: { capital: sample(FIRST_WORDS, 3), small: sample(NEXT_WORDS, 3) },
     limitRoll: Math.random(), // which of them stay when there are too many
     others: sample(GROUP_NAMES, 2), // more people in a group without a name
     scribble: { roll: Math.random() * 100, rainbowRoll: Math.random() * 100, penRoll: Math.random(), seed: int(1, 2 ** 31) },
@@ -350,6 +351,7 @@ function describe(profile, steps, settings, altar = -1) {
       lastShot: there.has("lastShot"),
       tint: there.has("tint"),
       keyboard: there.has("keyboard") ? step.keyboardCapital ? "capital" : "small" : null,
+      keyboardWords: step.keyboardWords,
       scribble: scribbleFor(step.scribble, profile.phone, date, manual.scribble),
     };
   });
@@ -677,8 +679,10 @@ function drawScreenshot(photo, phone, theme, layout) {
   drawStatusBar(ctx, phone, theme);
   const navY = (STATUS_H + room) / U + 60, size = 54;
   for (const [name, x] of [["recent", 208], ["home", 466], ["back", 726]]) {
-    drawIcon(ctx, SYSTEM[name], x - size / 2, navY - size / 2, size, size, theme.nav);
+    const arrow = name === "back" && closingArrow(phone, canvas.height), side = arrow ? arrow.w * 3 / U : size;
+    drawIcon(ctx, arrow || SYSTEM[name], x - side / 2, navY - side / 2, side, side, theme.nav);
   }
+  if (phone.keyboard) drawKeyboard(ctx, phone, canvas.height);
   drawPopups(ctx, phone, STATUS_H, canvas.height);
   return canvas;
 }
@@ -1026,10 +1030,13 @@ function drawPhoneButtons(ctx, view, colors, height) {
   if (phone.pill) return bar(28, 10, y);
   ctx.globalAlpha = phone.navDim || 1;
   for (const [name, at] of phone.buttons || []) {
-    // Back becomes an arrow down while the keyboard is open.
-    const closes = name === "back" && view.keyboard && height / k - (phone.nav || 0) >= 420 && KEYBOARDS[view.phone].back;
-    const asset = closes ? KEYBOARD[closes] : ICONS[phone.buttonsFrom || phone.icons][name], w = asset.w * k, h = asset.h * k;
-    ctx.drawImage(recolour(asset, phone.themes ? color : null), at * OUT_W - w / 2, y - h / 2, w, h);
+    // Back points down while the keyboard is open.
+    const asset = name === "back" && closingArrow(view, height) || ICONS[phone.buttonsFrom || phone.icons][name], w = asset.w * k, h = asset.h * k;
+    ctx.save();
+    ctx.translate(at * OUT_W, y);
+    if (name === "back" && turnsBack(view, height)) ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(recolour(asset, phone.themes ? color : null), -w / 2, -h / 2, w, h);
+    ctx.restore();
     if (name === "home" && phone.homeRing) {
       ctx.strokeStyle = color;
       ctx.lineWidth = 0.9 * k;

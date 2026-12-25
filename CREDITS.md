@@ -213,4 +213,8 @@ The marks of JBZD (two versions), KWEJK.pl (two versions), Wiocha.pl, Besty.pl, 
 - The "hide the keyboard" and "change the keyboard" buttons are from Android's source code. The Material You colours are Android's default blue.
 - The blue light filter is Twilight's colour at its own default setting (1500 K, 40%). Filters built into later phones don't show in screenshots.
 - Not confirmed: the bottom bar's colour under the Pixel 2 and 3 keyboards; which of Gboard 13.7's two colour rules a Pixel 8 used; its panel colour, worked out from the rule; its shift and enter icons, taken from version 11.2; that the row above the keys was folded up.
-- Left out so far: Samsung, LG, Xiaomi, Huawei and Android 2.3 keyboards.
+- Samsung Keyboard from each phone's own software: Galaxy S3 (Android 4.3), S6 (Android 7), S8 (version 3.0), S10 (3.5) and S24. LG's keyboard from the G2 on Android 5. Android 2.3's keyboard is drawn from its source code.
+- Huawei phones have SwiftKey 7.3.5 with its built-in "Huawei" theme, laid out like the theme's own preview picture. The back icon turns the way Android does it.
+- The Redmi has Gboard, which its software came with, in the look of the Pixel 2.
+- The Galaxy S4 has Google Keyboard 4.0 from the Play Store of its time: three icons of its own Samsung keyboard are in a closed format that couldn't be read.
+- Not confirmed: the order of the icons above the Samsung keys, the size of the S24's key icons, its icon row and "hide" button, whether a P40 Lite's strip looks exactly like this, and SwiftKey's suggested words, picked at random from a list of common Polish words.
