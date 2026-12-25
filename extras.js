@@ -66,12 +66,14 @@ function drawExtras(ctx, view, top, height) {
   ctx.save();
   if (view.lastShot && LAST_SHOT[view.phone] === "corner" && screen.tall > 420) SHOT_CORNERS[view.phone](pen, screen);
   if (view.lastShot && LAST_SHOT[view.phone] === "top") {
-    drawBanner(ctx, view, top, {
+    const picture = smallCopy(ctx.canvas, 200, true);
+    drawNotice(ctx, view, on => drawBanner(on, view, top, {
       app: "System", icon: ICONS.p?.image?.src ? ICONS.p.image : NOTIFICATIONS.image, color: "#5e7b88", title: "Zrzut ekranu został zapisany", text: "Kliknij, by zobaczyć zrzut ekranu",
-      when: true, picture: smallCopy(ctx.canvas, 200, true), actions: ["Udostępnij", "Edytuj", "Usuń"],
-    });
+      when: true, picture, actions: ["Udostępnij", "Edytuj", "Usuń"],
+    }));
   }
-  if (view.low) (LOW_BATTERY[view.phone] === "dialog" ? lowDialog : lowBanner)(pen, screen, top);
+  if (view.low && LOW_BATTERY[view.phone] === "dialog") lowDialog(pen, screen);
+  else if (view.low) drawNotice(ctx, view, on => lowBanner(popupPen(on, view), { ...screen, ctx: on }, top));
   if (view.toast) drawToast(pen, screen);
   ctx.restore();
 }

@@ -130,6 +130,8 @@
       <input id="callChance" type="range" min="0" max="100" step="5"><small>Mama or a private number, from Android 5</small></label>
     <label class="range">Alert RCB <span id="rcbChanceText"></span>
       <input id="rcbChance" type="range" min="0" max="100" step="5"><small>From December 2018, fits the time of year</small></label>
+    <label class="range">Notification caught halfway in <span id="slideChanceText"></span>
+      <input id="slideChance" type="range" min="0" max="100" step="5"><small>When there is one: a message, call, alert or battery warning</small></label>
     <label class="range">Low battery warning <span id="lowChanceText"></span>
       <input id="lowChance" type="range" min="0" max="100" step="5"><small>Once per phone, when it gets to 15%</small></label>
     <label class="range">Toast <span id="toastChanceText"></span>
@@ -191,6 +193,7 @@
     <label>Operator <input id="editCarrier" type="text" maxlength="40" autocomplete="off"></label>
     <label>Message <input id="editMessage" type="text" placeholder="None" autocomplete="off"></label>
     <label>Pop-up <input id="editBanner" type="text" placeholder="None" autocomplete="off"></label>
+    <label>Notification <select id="editSlide"><option value="no">Fully in</option><option value="yes">Halfway in</option></select></label>
     <label>Volume <select id="editVolume"><option value="none">Not shown</option><option value="0">Silent</option><option value="25">Low</option><option value="50">Half</option><option value="75">High</option><option value="100">Full</option></select></label>
     <label>Incoming call <input id="editCall" type="text" list="callers" placeholder="None" maxlength="40" autocomplete="off"></label>
     <datalist id="callers"><option value="Mama"><option value="Numer prywatny"></datalist>

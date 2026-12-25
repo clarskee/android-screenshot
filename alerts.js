@@ -50,10 +50,13 @@ function letterTile(view, name, known = true) {
 }
 
 function drawAlerts(ctx, view, top) {
-  const pen = popupPen(ctx, view), screen = { ctx, view, wide: OUT_W / pen.k, bar: top / pen.k, dark: view.theme === "dark" };
+  const call = on => {
+    const pen = popupPen(on, view), screen = { ctx: on, view, wide: OUT_W / pen.k, bar: top / pen.k, dark: view.theme === "dark" };
+    (CALL_LOOKS[view.phone] || googleCall)(pen, screen, callerName(view.phone, view.call), top);
+  };
   ctx.save();
-  if (view.rcb) drawRcb(screen, top);
-  if (view.call != null) (CALL_LOOKS[view.phone] || googleCall)(pen, screen, callerName(view.phone, view.call), top);
+  if (view.rcb) drawNotice(ctx, view, on => drawRcb({ ctx: on, view }, top));
+  if (view.call != null) OWN_CALLS.includes(view.phone) ? call(ctx) : drawNotice(ctx, view, call);
   ctx.restore();
 }
 

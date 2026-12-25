@@ -195,6 +195,13 @@ The marks of JBZD (two versions), KWEJK.pl (two versions), Wiocha.pl, Besty.pl, 
 - Compared with real screenshots: the Android 7 pop-up and the Xiaomi volume panel. The others follow the files, without a screenshot of the same phone to compare with.
 - Assumptions: the exact shadows, the Galaxy S III panel without a title, the slider colour of the LG G2, and the Polish words on the notification buttons ("Lubię to", "Odpowiedz").
 
+## Notifications on their way in, and the dark top of the screen
+
+- How a notification appears is from each phone's own system files or, for the Nexus and Pixel phones, Android's source code (Apache 2.0): Android 5 moves and fades the whole window in 200 ms; 6 to 8 drop it from above with a bounce in 650 ms; 9 and 10 open it from its icon in 275 ms (350 ms on the Galaxy S10); 12 and later unroll it in 400 ms. A screenshot gets one of the frames in between.
+- Xiaomi's phone drops it in 500 ms with its own springy curve, `ElasticEaseOutInterpolater`, read from [a published copy of its framework](https://github.com/AndroPlus-org/miui_framework_clover).
+- The dark top (`heads_up_scrim`): black, 33% at the edge, gone after 250 dp. It is on the Nexus 5, Galaxy S4, LG G2, Nexus 5X and Pixel 2. Samsung made it transparent on the Galaxy S6 and S8, Xiaomi and the P40 Lite don't draw it, and the older Huawei phones and Android 9 and later don't have it.
+- Not confirmed: the code of the Galaxy S8 was not in the files found, so its timing is Android's own. The calls of the Galaxy S8, S10 and S24 always appear fully in, because they are windows of the phone app. No screenshots of a notification halfway in were found to compare with.
+
 ## Scribbles
 
 - Messenger's rainbow brush: Messenger 143 (November 2017) and 222 (2019), class `RainbowBrush`: a round dot every 3 pixels, the first red and each next one a degree further in hue. It is not in version 115 (May 2017). Widths 6, 12, 18 and 28 dp, 12 at first; the colours of the plain pen are from version 222.

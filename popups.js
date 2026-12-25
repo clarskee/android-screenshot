@@ -49,6 +49,7 @@ function popupPen(ctx, view) {
       path.arcTo(left, bottom, left, top, b);
       path.arcTo(left, top, right, top, a);
       path.closePath();
+      if (shadow && !card) card = { x, y, w, h, r, color, shadow };
       ctx.save();
       if (shadow) {
         ctx.save();
@@ -110,10 +111,128 @@ function popupPen(ctx, view) {
   return pen;
 }
 
+// ---------- how notifications come in ----------
+
+let card = null; // the first box with a shadow: the notification itself
+
+// A curve like CSS cubic-bezier, from [x0, y0] to [x3, y3].
+const curve = (x1, y1, x2, y2, [x0, y0] = [0, 0], [x3, y3] = [1, 1]) => x => {
+  const at = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * d;
+  let low = 0, high = 1;
+  for (let i = 0; i < 30; i++) {
+    const t = (low + high) / 2;
+    if (at(t, x0, x1, x2, x3) < x) low = t;
+    else high = t;
+  }
+  return at(low, y0, y1, y2, y3);
+};
+const FAST_OUT_SLOW_IN = curve(0.4, 0, 0.2, 1), SLOW_OUT_FAST_IN = curve(0.8, 0, 0.6, 1), LINEAR_OUT_SLOW_IN = curve(0, 0, 0.2, 1), ALPHA_IN = curve(0.4, 0, 1, 1);
+const slowing = t => 1 - (1 - t) ** 2;
+const overshoot = t => (t - 1) ** 2 * (3 * (t - 1) + 2) + 1;
+// Android 6 to 8: past its place, back too far, and home.
+const BOUNCE = [curve(0.45, 0, 0.4, 1.125, [0, 0], [0.5, 1.125]), curve(0.62, 1.125, 0.56, 0.975, [0.5, 1.125], [0.8, 0.975]), curve(0.88, 0.975, 0.84, 1, [0.8, 0.975], [1, 1])];
+const bounce = t => BOUNCE[t < 0.5 ? 0 : t < 0.8 ? 1 : 2](t);
+const spring = t => t >= 1 ? 1 : 1.4 * 2 ** (-10 * t) * Math.sin((t - Math.asin(1 / 1.4) / Math.PI) * Math.PI) + 1; // Xiaomi's
+
+// `ms`: how long it takes. window: the whole window comes down and fades in. drop: the card falls from above the
+// screen. grow: it opens from its icon. unroll: it opens downwards.
+const slideWindow = { kind: "window", ms: 200 };
+const slideDrop = { kind: "drop", ms: 650, ease: bounce };
+const slideGrow = { kind: "grow", ms: 275, from: 16 };
+const slideUnroll = { kind: "unroll", ms: 400 };
+const SLIDES = {
+  nexus5lollipop: slideWindow, galaxyS4: slideWindow, lgG2: slideWindow, huawei: slideWindow, huaweiDual: slideWindow,
+  nexus5x: slideDrop, galaxyS6: slideDrop, galaxyS8: slideDrop, pixel2: slideDrop, redmi: { ...slideDrop, ms: 500, ease: spring },
+  pixel3: slideGrow, p40lite: slideGrow, oneui: { ...slideGrow, ms: 350, from: 24 },
+  pixel6: slideUnroll, pixel8: slideUnroll, galaxyS24: slideUnroll,
+};
+// The top of the screen gets darker behind a notification, only on these. On Android 5 it is a part of the same window.
+const SHADED = ["nexus5lollipop", "galaxyS4", "lgG2", "nexus5x", "pixel2"], SHADE = 250;
+const OWN_CALLS = ["galaxyS8", "oneui", "galaxyS24"]; // calls in a window of the phone app, not a notification
+
+const hasNotice = view => Boolean(view.banner || view.rcb || (view.call != null && !OWN_CALLS.includes(view.phone))
+  || (view.low && LOW_BATTERY[view.phone] === "top") || (view.lastShot && LAST_SHOT[view.phone] === "top"));
+
+// Where the notification is `ms` after it started, and how much of it can be seen.
+function slideAt({ kind, ms: length, ease, from }, { x, y, w, h }, ms, tall) {
+  const t = Math.min(1, ms / length);
+  if (kind === "window") {
+    const move = -tall / 2 * (1 - overshoot(t)), alpha = slowing(t);
+    return { move, alpha, seen: Math.max(0, Math.min(1, (y + h + move) / h)) * alpha };
+  }
+  if (kind === "drop") {
+    const move = -(h + y) * (1 - ease(t));
+    return { move, alpha: 1, seen: Math.min(1, (y + h + move) / h) };
+  }
+  if (kind === "unroll") {
+    const open = FAST_OUT_SLOW_IN(t);
+    return { box: [x, y, w, h * open], alpha: ALPHA_IN(Math.max(0, t - 0.4) / 0.6), seen: open };
+  }
+  const narrow = SLOW_OUT_FAST_IN(Math.min(1, (1 - t) / 0.8)), short = SLOW_OUT_FAST_IN(1 - t), top = short * h * 0.1;
+  const open = [x + from * narrow, y + top, w * (0.05 + 0.95 * (1 - narrow)), h * (1 - short) + top * short - top];
+  return { box: open, alpha: LINEAR_OUT_SLOW_IN(t), seen: open[2] * open[3] / (w * h) };
+}
+
+function drawShade(ctx, k, strength = 1) {
+  const shade = ctx.createLinearGradient(0, 0, 0, SHADE * k);
+  shade.addColorStop(0, `rgba(0,0,0,${strength / 3})`); // #55000000
+  shade.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, OUT_W, SHADE * k);
+}
+
+const screenScale = view => OUT_W / (PHONES[view.phone].wide || 360);
+const shadesWindow = view => SLIDES[view.phone].kind === "window" && SHADED.includes(view.phone);
+
+// Android 7 and 8 darken what is under the status bar, so this comes before it. It takes 220 ms.
+function drawShadeBelowBar(ctx, view) {
+  if (!SHADED.includes(view.phone) || shadesWindow(view) || !hasNotice(view)) return;
+  if (ctx.canvas.height < 300 * screenScale(view) && !view.banner && view.call == null && !view.rcb) return; // see drawExtras
+  drawShade(ctx, screenScale(view), view.slide == null ? 1 : slowing(Math.min(1, slideTime(view, { x: 0, y: 0, w: 1, h: 1 }) / 220)));
+}
+
+// One of the frames (60 in a second) in which only a part of it is there.
+function slideTime(view, box) {
+  const slide = SLIDES[view.phone], tall = SHADED.includes(view.phone) ? SHADE : box.h, times = [];
+  for (let ms = 1000 / 60; ms < slide.ms; ms += 1000 / 60) {
+    const { seen } = slideAt(slide, box, ms, tall);
+    if (seen > 0.9) break;
+    if (seen > 0.2) times.push(ms);
+  }
+  return times[Math.min(times.length - 1, Math.floor(view.slide * times.length))];
+}
+
+// Draws a notification with `paint`, in its place or still on its way there.
+function drawNotice(ctx, view, paint) {
+  const k = screenScale(view), before = spots.length;
+  if (view.slide == null) {
+    if (shadesWindow(view)) drawShade(ctx, k);
+    return paint(ctx);
+  }
+  const [layer, on] = newCanvas(OUT_W, ctx.canvas.height);
+  card = null;
+  if (shadesWindow(view)) drawShade(on, k);
+  paint(on);
+  const { x, y, w, h, r, color, shadow } = card, tall = SHADED.includes(view.phone) ? SHADE : h;
+  const { move = 0, box, alpha } = slideAt(SLIDES[view.phone], card, slideTime(view, card), tall);
+  ctx.save();
+  if (box) {
+    const inside = popupPen(ctx, view).box(...box, r, color, shadow);
+    ctx.clip(inside);
+  }
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(layer, 0, Math.round(move * k));
+  ctx.restore();
+  // Only what can be read is worth scribbling over.
+  const [left, top, right, bottom] = box ? [box[0], box[1], box[0] + box[2], box[1] + box[3]].map(n => n * k) : [0, 0, OUT_W, Infinity];
+  const seen = spots.splice(before).map(spot => ({ ...spot, y: spot.y + move * k }));
+  spots.push(...seen.filter(spot => alpha > 0.4 && spot.y >= top && spot.y + spot.h <= bottom && spot.x >= left && spot.x + spot.w / 2 <= right));
+}
+
 // Drawn last, over everything. A picture cut to a short strip has no room for them.
 function drawPopups(ctx, view, top, height) {
   const tall = height * (PHONES[view.phone].wide || 360) / OUT_W;
-  if (view.banner) drawBanner(ctx, view, top);
+  if (view.banner) drawNotice(ctx, view, on => drawBanner(on, view, top));
   if (view.call != null || view.rcb) drawAlerts(ctx, view, top);
   if (view.volume != null && tall > (SIDE_PANELS.includes(view.phone) ? 420 : 240)) drawVolume(ctx, view, top, height);
   if (view.toast || view.low || view.lastShot) drawExtras(ctx, view, top, height);

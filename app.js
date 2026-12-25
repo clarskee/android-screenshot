@@ -184,6 +184,8 @@ function randomEvents() {
     volumeRoll: Math.random() * 100,
     volumeLevel: Math.random(),
     bannerRoll: Math.random() * 100,
+    slideRoll: Math.random() * 100,
+    slide: Math.random(), // how far it has come
     callRoll: Math.random() * 100,
     caller: pick(CALLERS),
     rcbRoll: Math.random() * 100,
@@ -347,6 +349,7 @@ function describe(profile, steps, settings, altar = -1) {
       scroll: step.scroll,
       chat: shown,
       banner,
+      slide: SLIDES[profile.phone] && asked("slide", step.slideRoll < settings.slideChance) ? step.slide : null,
       volume,
       call: there.has("call") ? manual.call === undefined ? step.caller : manual.call === "private" ? "" : manual.call : null,
       rcb: there.has("rcb") ? manual.rcb || rcbText(date, step.rcbPick) : null,
@@ -1127,6 +1130,7 @@ function drawPhone(photo, view) {
     ctx.fillRect(0, 0, OUT_W, bar);
   }
   if (view.chat) drawChat(ctx, view, bar, room);
+  drawShadeBelowBar(ctx, view);
   if (!hidesBar(view)) drawPhoneBar(ctx, view, colors);
   drawPhoneButtons(ctx, view, colors, height);
   if (view.keyboard) drawKeyboard(ctx, view, height);
@@ -1180,7 +1184,7 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, storyChance: 5, whatsappChance: 8, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, slideChance: 20, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, storyChance: 5, whatsappChance: 8, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
 settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
 if (!settings.eras.length) settings.eras = DEFAULTS.eras;
@@ -1877,7 +1881,7 @@ function nudge(by) {
   moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
 }
 
-const CHANCES = ["castChance", "cropChance", "insideChance", "scribbleChance", "rainbowChance", "bannerChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", ...NEW_FRAMES.map(id => `${id}Chance`), "webChance", "googleChance", "markChance"];
+const CHANCES = ["castChance", "cropChance", "insideChance", "scribbleChance", "rainbowChance", "bannerChance", "slideChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", ...NEW_FRAMES.map(id => `${id}Chance`), "webChance", "googleChance", "markChance"];
 
 const tripsText = n => n ? `${n} ${n === 1 ? "time" : "times"}` : "never, original file";
 
@@ -2094,6 +2098,8 @@ function showEdit() {
   $("editMessage").closest("label").hidden = PHONES[view.phone].chat === false;
   $("editBanner").closest("label").hidden = !hasBanners(view.phone);
   set("editBanner", view.banner?.message || "");
+  $("editSlide").closest("label").hidden = !hasNotice(view);
+  $("editSlide").value = view.slide == null ? "no" : "yes";
   set("editVolume", view.volume === null ? "none" : Math.round(view.volume * 4) * 25);
   $("editCall").closest("label").hidden = !CALL_PHONES.includes(view.phone);
   set("editCall", view.call == null ? "" : callerName(view.phone, view.call));
@@ -2155,6 +2161,7 @@ $("editWifi").onchange = e => setManual("wifi", Number(e.target.value));
 $("editCarrier").oninput = e => setManual("carrier", e.target.value);
 $("editMessage").oninput = e => setManual("message", e.target.value);
 $("editBanner").oninput = e => setManual("banner", e.target.value);
+$("editSlide").onchange = e => setManual("slide", e.target.value);
 $("editVolume").onchange = e => setManual("volume", e.target.value === "none" ? "none" : Number(e.target.value));
 $("editCall").oninput = e => { const name = e.target.value.trim(); setManual("call", /^numer prywatny$/i.test(name) ? "private" : name); };
 $("editRcb").oninput = e => setManual("rcb", e.target.value.trim());
