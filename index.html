@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Android Screenshotter</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Screenshotter">
+<meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="empty">
@@ -81,6 +85,10 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
       <input id="cropChance" type="range" min="0" max="100" step="5"><small>Phones that could crop, from 2017</small></label>
     <label class="range">Screenshot of a screenshot <span id="insideChanceText"></span>
       <input id="insideChance" type="range" min="0" max="100" step="5"><small>From another, older phone</small></label>
+    <label class="range">Photo of the screen <span id="snapChanceText"></span>
+      <input id="snapChance" type="range" min="0" max="100" step="5"><small>Taken with another phone, instead of a screenshot</small></label>
+    <label class="range">How bad those photos are <span id="snapBadText"></span>
+      <input id="snapBad" type="range" min="0" max="100" step="5"><small>Angle, focus, shaking, flash, dirt, old foil and cracks</small></label>
     <label class="range">Already crunchy <span id="crunchChanceText"></span>
       <input id="crunchChance" type="range" min="0" max="100" step="5"></label>
   </section>
@@ -208,6 +216,7 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
     <label>Operator <input id="editCarrier" type="text" maxlength="40" autocomplete="off"></label>
     <label>Message <input id="editMessage" type="text" placeholder="None" autocomplete="off"></label>
     <label>Pop-up <input id="editBanner" type="text" placeholder="None" autocomplete="off"></label>
+    <label>Sender <input id="editName" type="text" maxlength="40" autocomplete="off"></label>
     <label id="faceRow"><span>Profile picture</span><button type="button" id="editFace"><img id="faceNow" alt="" hidden><span>Change</span></button></label>
     <label>Notification <select id="editSlide"><option value="no">Fully in</option><option value="yes">Halfway in</option></select></label>
     <label>Shade <select id="editShade"><option value="no">Closed</option><option value="yes">Half pulled down</option></select></label>
@@ -227,6 +236,14 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
     <label>Address <input id="editUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <label>Cropped badly <select id="editCrop"><option value="no">No</option><option value="yes">Yes</option></select></label>
     <label>Screenshot of a screenshot <select id="editInside"><option value="no">No</option><option value="yes">Yes</option></select></label>
+    <label>Photo of the screen <select id="editSnapped"><option value="no">No</option><option value="yes">Yes</option></select></label>
+    <label>Place <select id="editSurface"></select></label>
+    <label>Its glass <select id="editGlass"></select></label>
+    <label>Light <select id="editLight"><option value="day">Bright</option><option value="evening">Dim</option><option value="dark">Dark</option></select></label>
+    <label>Flash <select id="editFlash"><option value="no">Off</option><option value="yes">On</option></select></label>
+    <section id="snapKnobs" hidden aria-label="Adjust the photo">
+      <div class="buttons"><button type="button" class="text" id="snapAgain">Take it again</button><button type="button" class="text" id="breakAgain">Break it again</button><button type="button" class="text" id="knobsReset">Reset sliders</button></div>
+    </section>
     <label>Watermark <select id="editMark"><option value="none">None</option></select></label>
     <h3>Sent through</h3>
     <div id="route"></div>
@@ -254,6 +271,7 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
   <div id="facePick">
     <div class="faceTop"><button type="button" class="main" id="faceOwn">Choose a photo</button><button type="button" class="text" id="faceAgain">Crop again</button><button type="button" class="text" id="faceRandom">Back to random</button></div>
     <p id="faceError" role="alert"></p>
+    <form id="saveFace"><input id="saveName" type="text" maxlength="40" placeholder="Name" aria-label="Name to save this person under" autocomplete="off"><button type="submit" class="text">Save this person</button></form>
     <div id="faceList"></div>
   </div>
   <div id="faceCrop">
@@ -287,6 +305,11 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
 <script src="keyboards-assets.js"></script>
 <script src="keyboards.js"></script>
 <script src="scribble.js"></script>
+<script src="snap-assets.js"></script>
+<script src="cracks.js"></script>
+<script src="dirt.js"></script>
+<script src="fronts.js"></script>
+<script src="snap.js"></script>
 <script src="app.js"></script>
 <script src="picture.js"></script>
 </body>

@@ -23,7 +23,7 @@ const PHONES = {
     note: { left: 6, pitch: 25.4, box: 25 },
   },
   nexus4: {
-    name: "Nexus 4", screen: 1280, era: "4", from: "2013-07-30", to: "2014-06-30", icons: "jb", emoji: "jb", wide: 360, tall: 1920, bar: 25, nav: 48,
+    name: "Nexus 4", screen: 1280, era: "4", from: "2013-07-30", to: "2014-06-30", icons: "jb", emoji: "jb", wide: 384, tall: 1800, bar: 25, nav: 48,
     networks: ["h", "h", "g3", "e"], file: "dashes", buttons: THREE,
     clock: { size: 16, weight: 400, color: "#33b5e5" }, battery: "steps", apps: OLD_APPS, notifications: ["image", "missed_call", "sync", "chat", "voicemail", "error", "gmail"],
     right: [["clock", 6], ["battery", 6], ["signal", 4], ["wifi", 1], ["extras", 3]], over: true,
@@ -134,7 +134,7 @@ const PHONES = {
     right: [["clock", 20], ["battery", 2.4], ["percent", 2.6], ["extras", 0]], operator: { left: 52.6, room: 66.4, size: 9.1 },
     note: { left: 1.2, pitch: 15, box: 12 }, scale: { extras: 1.09 },
   },
-  oneui: { name: "Galaxy S10", screen: 2280, jpg: true, era: "10", from: "2020-01-15", to: "2022-06-30", emoji: "s10", file: "samsung", oneui: true, themes: true },
+  oneui: { name: "Galaxy S20", screen: 2400, jpg: true, era: "10", from: "2020-03-20", to: "2022-06-30", emoji: "s10", file: "samsung", oneui: true, themes: true },
   pixel6: {
     name: "Pixel 6", screen: 2400, era: "12", from: "2021-11-05", to: "2023-06-30", icons: "s", emoji: "s", wide: 411, tall: 2400, bar: 49, mid: 23.7, gesture: { w: 72, h: 2, up: 7 },
     networks: ["g5", "lte", "lte"], file: "compact", themes: true,

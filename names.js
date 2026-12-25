@@ -52,7 +52,8 @@ function randomPerson() {
   const sex = chance(0.55) ? "m" : "f", first = pick(sex === "m" ? MEN : WOMEN), short = SHORT[first] || first;
   const last = SURNAMES[Math.floor(Math.random() ** 1.7 * SURNAMES.length)];
   const surname = sex === "f" ? last.replace(/([scdz]k)i$/, "$1a").replace(/([nłtr])y$/, "$1a") : last;
-  return { full: `${chance(0.45) ? short : first} ${surname}`, first: short, sex };
+  const full = `${chance(0.45) ? short : first} ${surname}`;
+  return SRUBA_NAMES.includes(full) ? randomPerson() : { full, first: short, sex }; // he comes with his picture
 }
 // Somebody in a group, by the name the others use.
 function randomMember() {

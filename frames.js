@@ -88,6 +88,7 @@ function frameFor(step, time, manual, marks) {
   // Only where the name stands beside the picture.
   if (sruba && ["messenger", "whatsapp", "snapchat"].includes(id)) frame = { ...frame, avatar: SRUBA, friend: sruba };
   if (manual.avatar) frame = { ...frame, avatar: manual.avatar, friend: manual.avatar === SRUBA ? step.srubaName : step.frame.friend };
+  if (manual.name) frame = { ...frame, friend: manual.name };
   // A picture with a site's watermark is on that site.
   const site = marks.length ? marks[0].replace("Old", "") : "", from = SOURCES.find(([host]) => site && host.includes(site));
   const here = HOSTS.map((entry, i) => i).filter(i => site && frame.urls[i].includes(site) && between(time, [HOSTS[i][0]]));

@@ -50,7 +50,7 @@ const CARRIERS = ["Play", "Orange", "Plus", "T-Mobile"];
 
 function randomProfile(eras, id = randomPhone(eras), start = randomStart(id)) {
   const phone = PHONES[id];
-  if (phone.oneui) return { phone: id, font: "Phone", ...oneUiProfile(id, start) };
+  if (phone.oneui) return { phone: id, font: "Phone", glass: randomGlass(), ...oneUiProfile(id, start) };
   const extras = [];
   if (chance(0.45)) extras.push(pick(["silent", "vibrate"]));
   if (chance(0.3)) extras.push("alarm");
@@ -67,6 +67,7 @@ function randomProfile(eras, id = randomPhone(eras), start = randomStart(id)) {
   const notifications = sample([...special, ...others], special.length + others.length);
   return {
     phone: id,
+    glass: randomGlass(), // of its screen, in photos of it
     font: phone.fonts ? pick(phone.fonts) : phone.font || "Phone",
     start,
     drain: tethered ? -0.15 : 0.06 + Math.random() * 0.08,
@@ -243,6 +244,8 @@ function randomPicture() {
     crop: randomCrop(),
     insideRoll: Math.random() * 100, // the picture is a screenshot already
     insidePick: Math.random(),
+    snapRoll: Math.random() * 100, // photographed off the screen
+    snap: randomSnap(),
   };
 }
 
@@ -254,9 +257,17 @@ const onePerson = avatar => ["person", "phoneCall", "historical", "footballer", 
 // A picture chosen for one screenshot belongs to the whole chat, also where it started earlier.
 function describe(profile, steps, settings) {
   const views = replay(profile, steps, settings, []);
-  if (!steps.some(step => step.manual?.avatar)) return views;
-  const faces = [];
-  steps.forEach((step, i) => { if (step.manual?.avatar) faces[views[i].from] = step.manual.avatar; });
+  if (!steps.some(({ manual }) => manual?.avatar || manual?.name)) return views;
+  const faces = [], names = [];
+  steps.forEach(({ manual }, i) => {
+    if (manual?.avatar) faces[views[i].from] = manual.avatar;
+    if (manual?.name) names[views[i].from] = manual.name;
+  });
+  steps = steps.map((step, i) => ({
+    ...step,
+    ...(names[i] ? { sender: { ...step.sender, name: names[i] }, srubaName: names[i] } : {}),
+    ...(step.manual?.name ? { writer: { ...step.writer, name: step.manual.name } } : {}), // in a group everybody has their own
+  }));
   return replay(profile, steps, settings, faces, views.altar);
 }
 
@@ -336,6 +347,7 @@ function replay(profile, steps, settings, faces, altar = -1) {
       const ministranci = avatar.startsWith("church/");
       banner = {
         from: isNew ? shown.from : i,
+        group,
         avatar,
         name: ministranci ? "ministranci" : group ? [step.writer.name, ...step.others.filter(name => name !== step.writer.name)].join(", ") : whoWrites(step, { ...(isNew ? shown : {}), avatar }).name,
         message: manual.banner || (isNew ? shown.message : talkText(step.talk, time, { avatar }, whoWrites(step, { avatar })).text),
@@ -369,6 +381,7 @@ function replay(profile, steps, settings, faces, altar = -1) {
         ? { carrier: `${profile.stayHomeCarrier} #ZostanWDomu` } : {}),
       ...(manual.carrier ? { carrier: manual.carrier } : {}),
       scroll: step.scroll,
+      writer: (banner ? banner.group : shown?.group) ? step.writer.name : null,
       from: banner ? banner.from : shown ? shown.from : i, // where this chat started
       chat: shown,
       banner,
@@ -400,7 +413,7 @@ const APP_FILES = {
   snapchat: ["Snapchat", "snapchat.android"], instagram: ["Instagram", "instagram.android"], story: ["Instagram", "instagram.android"], whatsapp: ["WhatsApp", "whatsapp"], twitter: ["Twitter", "twitter.android"], youtube: ["YouTube", "google.android.youtube", "android.youtube"],
   messenger: ["Messenger", "facebook.orca"], link: ["Messenger", "facebook.orca"], web: ["Chrome", "android.chrome", "android.chrome"], jbzd: ["Chrome", "android.chrome", "android.chrome"], google: ["Chrome", "android.chrome", "android.chrome"],
 };
-function fileName({ time, phone, facebook, frame, passes = [], pictureId }) {
+function fileName({ time, phone, facebook, frame, passes = [], pictureId, snapped }) {
   const [label, miui, huawei] = APP_FILES[frame ? frame.id : facebook ? "facebook" : "gallery"];
   const app = passes.length && passes[passes.length - 1].app;
   if (app === "messenger") return `received_${pictureId}.jpeg`;
@@ -408,6 +421,7 @@ function fileName({ time, phone, facebook, frame, passes = [], pictureId }) {
   const type = PHONES[phone].jpg ? "jpg" : "png";
   const d = new Date(time), day = [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())];
   const clock = [pad(d.getHours()), pad(d.getMinutes()), pad(d.getSeconds())];
+  if (snapped) return `${snapped.samsung ? "" : "IMG_"}${day.join("")}_${clock.join("")}.jpg`; // the other phone's camera named it
   const style = PHONES[phone].file, dashes = [...day, ...clock].join("-");
   if (style === "dashes") return `Screenshot_${dashes}.${type}`;
   if (style === "miui") return `Screenshot_${dashes}-${String(time / 1000 % 997 | 0).padStart(3, "0")}_com.${miui}.${type}`;
@@ -1214,7 +1228,7 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, slideChance: 20, shadeChance: 5, jbzdChance: 5, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 10, messengerChance: 5, snapchatChance: 5, instagramChance: 5, storyChance: 5, whatsappChance: 5, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 5, googleChance: 5, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, slideChance: 20, shadeChance: 5, jbzdChance: 5, snapChance: 5, snapBad: 50, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 10, messengerChance: 5, snapchatChance: 5, instagramChance: 5, storyChance: 5, whatsappChance: 5, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 5, googleChance: 5, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
 // The app sliders used to give much less than they said, so what was still at its old default goes to the new one.
 const OLD_DEFAULTS = { jbzdChance: 10, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, whatsappChance: 8, webChance: 15, googleChance: 10 };
@@ -1599,6 +1613,7 @@ function plan() {
   }
 }
 
+const snapped = (step, manual) => (manual.snapped ? manual.snapped === "yes" : step.snapRoll < settings.snapChance) && canSnap();
 // Everything there is to know about the screenshots of one phone.
 function viewsOf(fullProfile, steps) {
   const moments = describe(fullProfile, steps, settings), { dark, ...profile } = fullProfile;
@@ -1606,14 +1621,15 @@ function viewsOf(fullProfile, steps) {
   return steps.map((step, i) => {
     // Facebook's photo viewer is always black.
     const { passRolls, crunchRoll, crunchRolls, manual = {} } = step, { time, facebook } = moments[i];
-    const marks = marksFor(step, time, manual), frame = facebook ? null : frameFor(step, time, { ...manual, phone: profile.phone, avatar: !moments[i].chat && !moments[i].banner && manual.avatar }, marks);
+    const marks = marksFor(step, time, manual), frame = facebook ? null : frameFor(step, time, { ...manual, phone: profile.phone, ...(moments[i].chat || moments[i].banner ? { avatar: null, name: null } : {}) }, marks);
     return {
       ...profile, ...moments[i], frame,
-      theme: facebook ? "dark" : frame ? frameTheme(frame, time) : theme, layout: frame ? "full" : settings.layout,
+      theme: facebook ? "dark" : frame ? frameTheme(frame, time) : theme, layout: frame || snapped(step, manual) ? "full" : settings.layout,
       marks,
       passes: manual.passes || passesFor(settings.trips, PHONES[profile.phone].screen, time, passRolls),
       crunch: crunchRoll < settings.crunchChance ? photoPasses(time, crunchRolls) : [],
-      crop: canCrop(profile.phone, time) && (manual.crop ? manual.crop === "yes" : step.cropRoll < settings.cropChance) ? step.crop : null,
+      crop: !snapped(step, manual) && canCrop(profile.phone, time) && (manual.crop ? manual.crop === "yes" : step.cropRoll < settings.cropChance) ? step.crop : null,
+      snapped: snapped(step, manual) ? snapFor(step.snap, manual, time, profile.glass) : null,
       pictureId: 1e15 + Math.floor(passRolls[5] * 8e15), // like the number in Messenger's file names
     };
   });
@@ -1698,13 +1714,14 @@ async function photoFor(shot, { marks, crunch, run, inside }) {
   return picture;
 }
 
-async function toFile(canvas, { phone, passes }) {
+async function toFile(canvas, { phone, passes, snapped }) {
   try {
     if (passes.length) {
       const { blob, picture } = await passAround(canvas, passes);
       picture.close();
       return blob;
     }
+    if (snapped) return await encodeJpeg(canvas, qualityTables(88));
     if (PHONES[phone].jpg) return await encodeJpeg(canvas, qualityTables(100));
     return await new Promise(done => canvas.toBlob(done, "image/png"));
   } catch {
@@ -1722,8 +1739,7 @@ function ensure(shot) {
 async function loadPictures(view) {
   for (const avatar of [view.chat?.avatar, view.banner?.avatar, ...(view.frame?.pictures || [])]) {
     if (!avatar || images.has(avatar)) continue;
-    const [category, index] = avatar.split("/");
-    images.set(avatar, await loadImage(AVATARS[category][index]));
+    images.set(avatar, await loadImage(faceSource(avatar)));
   }
   await loadEmoji(PHONES[view.phone].emoji);
 }
@@ -1745,7 +1761,9 @@ async function make(shot) {
     const { view, wanted } = shot;
     const blob = await inTurn(`drawing ${PHONES[view.phone].name} (${view.frame?.id || (view.facebook ? "facebook" : "gallery")}, ${allShots().length} in all)`, async () => {
       await loadPictures(view);
-      const canvas = drawView(await photoFor(shot, view), view), file = await toFile(canvas, view);
+      const canvas = drawView(await photoFor(shot, view), view);
+      if (view.snapped) await photograph(canvas, view.snapped, view.phone);
+      const file = await toFile(canvas, view);
       canvas.width = canvas.height = 0; // Safari holds on to canvas memory otherwise
       return file;
     });
@@ -2027,7 +2045,7 @@ function nudge(by) {
   moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
 }
 
-const CHANCES = ["castChance", "jbzdChance", "cropChance", "insideChance", "scribbleChance", "rainbowChance", "bannerChance", "slideChance", "shadeChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", ...NEW_FRAMES.map(id => `${id}Chance`), "webChance", "googleChance", "markChance"];
+const CHANCES = ["snapChance", "castChance", "jbzdChance", "cropChance", "insideChance", "scribbleChance", "rainbowChance", "bannerChance", "slideChance", "shadeChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", ...NEW_FRAMES.map(id => `${id}Chance`), "webChance", "googleChance", "markChance"];
 
 const tripsText = n => n ? `${n} ${n === 1 ? "time" : "times"}` : "never, original file";
 
@@ -2039,6 +2057,8 @@ function showSettings() {
   if (document.activeElement !== $("limit")) $("limit").value = settings.limit;
   $("messages").checked = settings.messages;
   for (const box of document.querySelectorAll("[data-era]")) box.checked = settings.eras.includes(box.dataset.era);
+  $("snapBad").value = settings.snapBad;
+  $("snapBadText").textContent = `${settings.snapBad}%`;
   for (const id of CHANCES) {
     $(id).value = settings[id];
     $(id).disabled = ["messageChance", "groupChance", "altarChance", "frenchChance", "dirtyChance", "typoChance", "bannerChance"].includes(id) && !settings.messages;
@@ -2073,7 +2093,7 @@ $("limit").oninput = () => {
 };
 $("limit").onchange = () => { $("limit").value = settings.limit; writeSettings(); };
 
-for (const id of ["layout", "theme", "trips", "messages", ...CHANCES]) {
+for (const id of ["layout", "theme", "trips", "messages", "snapBad", ...CHANCES]) {
   const input = $(id);
   input.oninput = () => {
     settings[id] = input.type === "checkbox" ? input.checked : input.type === "range" ? Number(input.value) : input.value;
@@ -2279,6 +2299,8 @@ function showEdit() {
   allow("editBanner", hasBanners(view.phone), "From Android 5");
   set("editBanner", view.banner?.message || "");
   showFace();
+  allow("editName", showsName(view), "Shows in pop-ups, group chats, Messenger, WhatsApp and old Twitter");
+  set("editName", showsName(view) ? shownName(view) : "");
   allow("editSlide", hasNotice(view), "Needs a pop-up, call or alert first");
   $("editSlide").value = view.slide == null ? "no" : "yes";
   allow("editShade", Boolean(SHADES[view.phone]), onlyOn(Object.keys(SHADES)));
@@ -2299,6 +2321,19 @@ function showEdit() {
   $("editKeyboard").value = view.keyboard ? "yes" : "no";
   allow("editCrop", canCrop(view.phone, view.time), CROP_PHONES.includes(view.phone) ? "This phone couldn't crop yet on that date" : "This phone couldn't crop screenshots");
   $("editCrop").value = view.crop ? "yes" : "no";
+  $("editSnapped").value = view.snapped ? "yes" : "no";
+  for (const id of ["editSurface", "editLight", "editGlass", "editFlash"]) allow(id, Boolean(view.snapped), "For a photo of the screen");
+  set("editSurface", view.snapped?.surface || "table");
+  set("editGlass", view.snapped?.kind || "clean");
+  set("editLight", view.snapped?.light || "day");
+  $("editFlash").value = view.snapped?.flash ? "yes" : "no";
+  allow("editSnapped", snapWorks !== false, "Not in this browser");
+  $("snapKnobs").hidden = !view.snapped;
+  if (view.snapped) {
+    for (const id in KNOBS) { const input = $(`knob-${id}`), value = view.snapped.set[id]; if (document.activeElement !== input) input.value = value; $(`knob-${id}-now`).textContent = value; }
+    $("breakAgain").disabled = !view.snapped.set.cracks && !view.snapped.set.film;
+    $("knobsReset").disabled = !manual.snapSet || !Object.keys(manual.snapSet).length;
+  }
   $("editInside").value = view.inside ? "yes" : "no";
   $("editLastShot").value = view.lastShot ? "yes" : "no";
   $("editScribble").disabled = !canScribble(view);
@@ -2343,6 +2378,31 @@ $("editSignal").onchange = e => setManual("signal", Number(e.target.value));
 $("editWifi").onchange = e => setManual("wifi", Number(e.target.value));
 $("editCarrier").oninput = e => setManual("carrier", e.target.value);
 $("editMessage").oninput = e => setManual("message", e.target.value);
+$("editName").oninput = e => setName(e.target.value.trim());
+$("editSnapped").onchange = e => setManual("snapped", e.target.value);
+$("editSurface").replaceChildren(...[["Lying on", LYING_ON], ["Held up in", HELD_IN]].map(([label, places]) => {
+  const group = element("optgroup", "", ...Object.entries(places).map(([id, name]) => new Option(name, id)));
+  group.label = label;
+  return group;
+}));
+$("editGlass").replaceChildren(...Object.entries(GLASS_NAMES).map(([id, name]) => new Option(name, id)));
+// Choosing a kind of glass or light starts its sliders afresh.
+const without = ids => Object.fromEntries(Object.entries(manualOf(viewing).snapSet || {}).filter(([id]) => !ids.includes(id)));
+$("editGlass").onchange = e => { const rest = without(["cracks", "scratches", "prints", "crumbs", "film"]); setManual("snapGlass", e.target.value); viewing.step.manual.snapSet = rest; };
+$("editLight").onchange = e => { const rest = without(["room"]); setManual("snapLight", e.target.value); viewing.step.manual.snapSet = rest; };
+for (const [id, [group, name, min, max]] of Object.entries(KNOBS)) {
+  if (!$(`knobs-${group}`)) { const title = element("h3", "", group); title.id = `knobs-${group}`; $("snapKnobs").append(title); }
+  const input = element("input", ""), now = element("output", "");
+  Object.assign(input, { type: "range", id: `knob-${id}`, min, max, step: 1 });
+  now.id = `knob-${id}-now`;
+  input.oninput = () => { now.textContent = input.value; setManual("snapSet", { ...manualOf(viewing).snapSet, [id]: input.valueAsNumber }); };
+  $("snapKnobs").append(element("label", "knob", element("span", "", name), input, now));
+}
+$("snapAgain").onclick = () => { typing = null; setManual("snapSeed", int(1, 2 ** 31)); };
+$("breakAgain").onclick = () => { typing = null; setManual("snapBreak", int(1, 2 ** 31)); };
+$("knobsReset").onclick = () => { typing = null; setManual("snapSet", {}); };
+$("editSurface").onchange = e => setManual("snapSurface", e.target.value);
+$("editFlash").onchange = e => setManual("snapFlash", e.target.value);
 $("editBanner").oninput = e => setManual("banner", e.target.value);
 $("editSlide").onchange = e => setManual("slide", e.target.value);
 $("editShade").onchange = e => setManual("shade", e.target.value);

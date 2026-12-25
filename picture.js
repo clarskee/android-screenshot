@@ -5,7 +5,7 @@ const FACE_GROUPS = [["Śruba", "sruba"], ["People", "person"], ["Blok Ekipa", "
   ["Historical", "historical"], ["Cars", "car"], ["Motorcycles", "motorcycle"], ["Landscapes", "landscape"], ["Phone", "phoneCall"]];
 const FACE_FRAMES = ["messenger", "instagram", "story", "twitter", "youtube"]; // apps that show one; Twitter only did in its old photo view
 const OWN_SIZE = 336;
-const ownFaces = []; // { id, src, photo, crop }, kept until the page closes
+const ownFaces = []; // { id, src, crop }, kept until the page closes, and saved people as { id, src, name }
 let cropping = null; // { photo, x, y, zoom }: the middle of the circle in the photo, and how far in
 
 const faceSource = id => id.startsWith("own/") ? ownFaces.find(face => face.id === id).src : AVATARS[id.split("/")[0]][id.split("/")[1]];
@@ -23,32 +23,47 @@ function showFace() {
 }
 
 // One choice for the whole chat: a later one replaces it on the chat's other screenshots too.
-function setFace(id) {
+const inThisChat = shot => shot === viewing || Boolean((viewing.view.chat || viewing.view.banner) && (shot.view.chat || shot.view.banner) && shot.view.from === viewing.view.from);
+function setPerson(values) {
+  const { group } = viewing.view.chat || {}, fields = Object.keys(values);
+  for (const shot of phoneOf(viewing).shots.filter(inThisChat)) {
+    const manual = { ...manualOf(shot) };
+    for (const field of fields) if (shot === viewing || field !== "name" || !group) delete manual[field];
+    if (shot === viewing) for (const field of fields) if (values[field]) manual[field] = values[field];
+    shot.step = { ...shot.step, manual: Object.keys(manual).length ? manual : undefined };
+  }
+}
+function setFace(avatar, name) {
   remember();
   typing = null;
-  const { view } = viewing, message = view.chat || view.banner;
-  for (const shot of phoneOf(viewing).shots) {
-    const same = shot === viewing || (message && (shot.view.chat || shot.view.banner) && shot.view.from === view.from);
-    if (same) shot.step = { ...shot.step, manual: { ...manualOf(shot), avatar: undefined } };
-  }
-  if (id) viewing.step = { ...viewing.step, manual: { ...manualOf(viewing), avatar: id } };
-  for (const shot of phoneOf(viewing).shots) {
-    if (shot.step.manual && Object.values(shot.step.manual).every(value => value === undefined)) shot.step = { ...shot.step, manual: undefined };
-  }
+  setPerson(name || !avatar ? { avatar, name } : { avatar });
   $("faces").close();
   update();
 }
+function setName(name) {
+  if (typing !== "name") remember();
+  typing = "name";
+  setPerson({ name });
+  updateSoon();
+}
+// Where a name can be read: a bubble alone has none.
+const NAME_FRAMES = ["messenger", "whatsapp", "twitter"];
+const altarBoys = view => (view.chat || view.banner)?.avatar.startsWith("church/");
+const frameName = view => NAME_FRAMES.includes(view.frame?.id) && !(view.frame.id === "twitter" && view.time >= new Date("2014-01-01"));
+const showsName = view => !altarBoys(view) && Boolean(view.banner || (view.chat ? view.chat.group : frameName(view)));
+const shownName = view => view.banner ? view.writer || view.banner.name : view.chat?.group ? view.writer : view.frame.friend;
 
 function showFaces() {
-  const now = shownFace(viewing.view), own = ownFaces.map(({ id }) => id);
+  const now = shownFace(viewing.view), own = ownFaces.filter(face => !face.name).map(({ id }) => id);
   $("facePick").hidden = false;
   $("faceCrop").hidden = $("facesBack").hidden = true;
   $("facesTitle").textContent = "Profile picture";
   $("faceError").textContent = "";
-  $("faceAgain").hidden = !now?.startsWith("own/");
-  const { view } = viewing, message = view.chat || view.banner;
-  $("faceRandom").hidden = !phoneOf(viewing).shots.some(shot => manualOf(shot).avatar && (shot === viewing || (message && shot.view.from === view.from)));
-  $("faceList").replaceChildren(...[["Your photos", own], ...FACE_GROUPS.map(([name, key]) => [name, AVATAR_IDS[key]])].filter(([, ids]) => ids.length).flatMap(([name, ids]) => [
+  $("faceAgain").hidden = !ownFaces.find(({ id }) => id === now)?.crop;
+  $("saveName").value = showsName(viewing.view) ? shownName(viewing.view) : manualOf(viewing).name || "";
+  $("faceRandom").hidden = !phoneOf(viewing).shots.some(shot => (manualOf(shot).avatar || manualOf(shot).name) && inThisChat(shot));
+  const saved = ownFaces.filter(face => face.name);
+  $("faceList").replaceChildren(...saved.length ? [element("h3", "", "Saved people"), element("ul", "", ...saved.map(savedPerson))] : [], ...[["Your photos", own], ...FACE_GROUPS.map(([name, key]) => [name, AVATAR_IDS[key]])].filter(([, ids]) => ids.length).flatMap(([name, ids]) => [
     element("h3", "", name),
     element("div", "", ...ids.map((id, i) => {
       const button = element("button", ""), img = element("img", "");
@@ -62,6 +77,47 @@ function showFaces() {
     })),
   ]));
 }
+
+// ---------- people to keep ----------
+
+function savedPerson({ id, src, name }) {
+  const use = element("button", "", Object.assign(element("img", ""), { alt: "", src }), element("span", "", name)), drop = element("button", "icon");
+  use.type = drop.type = "button";
+  use.onclick = () => setFace(id, name);
+  drop.textContent = "×";
+  drop.title = `Forget ${name}`;
+  drop.setAttribute("aria-label", drop.title);
+  drop.onclick = () => {
+    delete ownFaces.find(face => face.id === id).name; // stays under "Your photos" for now
+    keepPeople();
+    showFaces();
+  };
+  return element("li", "", use, drop);
+}
+function keepPeople() {
+  try {
+    localStorage.setItem("people", JSON.stringify(ownFaces.filter(face => face.name).map(({ name, src }) => ({ name, src }))));
+    return true;
+  } catch { // full, or off
+    return false;
+  }
+}
+try {
+  for (const { name, src } of JSON.parse(localStorage.getItem("people")) || []) {
+    if (typeof name === "string" && name && /^data:image\//.test(src)) ownFaces.push({ id: `own/${ownFaces.length}`, name, src });
+  }
+} catch { /* nothing saved */ }
+$("saveFace").onsubmit = e => {
+  e.preventDefault();
+  const name = $("saveName").value.trim(), src = faceSource(shownFace(viewing.view));
+  if (!name) return $("saveName").focus();
+  const same = ownFaces.find(face => face.name === name), id = `own/${ownFaces.length}`;
+  if (same) delete same.name; // a new picture for them
+  ownFaces.push({ id, name, src });
+  if (keepPeople()) return setFace(id, name);
+  delete ownFaces[ownFaces.length - 1].name;
+  $("faceError").textContent = "This browser has no room to save people.";
+};
 
 // ---------- cropping ----------
 
@@ -197,3 +253,12 @@ $("faces").onclick = e => { if (e.target === $("faces")) $("faces").close(); };
 $("faces").onclose = () => { opening++; fingers.clear(); cropping = null; };
 $("editFace").onclick = () => { showFaces(); $("faces").showModal(); $("faces").scrollTop = 0; };
 addEventListener("resize", () => { if (cropping) drawCrop(); });
+
+// Opens without internet too, once it has been opened here. The first visit isn't seen by offline.js, so it gets the list.
+if ("serviceWorker" in navigator && isSecureContext && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("offline.js").then(() => navigator.serviceWorker.ready).then(({ active }) => {
+    if (navigator.serviceWorker.controller) return;
+    const files = [...document.querySelectorAll("script[src], link[href], img[src]")].map(node => node.src || node.href).filter(url => url.startsWith(location.origin));
+    active.postMessage(["./", ...Object.keys(SURFACE_NAMES).map(id => `surfaces/${id}.js`), ...[...SCANS, ...new Set(Object.values(FRONTS).flatMap(front => front.art ? `front-${front.art.name}` : []))].map(id => `glass/${id}.js`), ...new Set(files)]);
+  }).catch(() => {}); // works online only
+}
