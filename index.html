@@ -208,6 +208,7 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
     <label>Operator <input id="editCarrier" type="text" maxlength="40" autocomplete="off"></label>
     <label>Message <input id="editMessage" type="text" placeholder="None" autocomplete="off"></label>
     <label>Pop-up <input id="editBanner" type="text" placeholder="None" autocomplete="off"></label>
+    <label id="faceRow"><span>Profile picture</span><button type="button" id="editFace"><img id="faceNow" alt="" hidden><span>Change</span></button></label>
     <label>Notification <select id="editSlide"><option value="no">Fully in</option><option value="yes">Halfway in</option></select></label>
     <label>Shade <select id="editShade"><option value="no">Closed</option><option value="yes">Half pulled down</option></select></label>
     <label>Volume <select id="editVolume"><option value="none">Not shown</option><option value="0">Silent</option><option value="25">Low</option><option value="50">Half</option><option value="75">High</option><option value="100">Full</option></select></label>
@@ -247,6 +248,21 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
   </div>
 </dialog>
 
+<dialog id="faces" aria-labelledby="facesTitle">
+  <header><button type="button" class="icon" id="facesBack" aria-label="Back to the pictures" title="Back to the pictures"><svg aria-hidden="true"><use href="#i-left"/></svg></button><h2 id="facesTitle">Profile picture</h2><button type="button" class="icon" id="facesClose" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <input id="faceFile" type="file" accept="image/*" hidden>
+  <div id="facePick">
+    <div class="faceTop"><button type="button" class="main" id="faceOwn">Choose a photo</button><button type="button" class="text" id="faceAgain">Crop again</button><button type="button" class="text" id="faceRandom">Back to random</button></div>
+    <p id="faceError" role="alert"></p>
+    <div id="faceList"></div>
+  </div>
+  <div id="faceCrop">
+    <canvas id="cropStage" tabindex="0" role="img" aria-label="Your photo. Move it with the arrow keys, zoom with plus and minus."></canvas>
+    <label>Zoom <input id="cropZoom" type="range" min="0" max="1" step="any"></label>
+    <div class="faceTop"><button type="button" class="text" id="cropTurn">Rotate</button><button type="button" class="text" id="cropOther">Another photo</button><button type="button" class="main" id="cropUse">Use</button></div>
+  </div>
+</dialog>
+
 <script src="assets.js"></script>
 <script src="avatars.js"></script>
 <script src="phone-assets.js"></script>
@@ -272,5 +288,6 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
 <script src="keyboards.js"></script>
 <script src="scribble.js"></script>
 <script src="app.js"></script>
+<script src="picture.js"></script>
 </body>
 </html>

@@ -247,11 +247,22 @@ function randomPicture() {
 }
 
 // The picture of Śruba always has his name.
-const whoWrites = (step, { group, avatar }) => group ? step.writer : avatar === SRUBA ? { name: step.srubaName, sex: "m" } : step.sender;
+const whoWrites = (step, { group, avatar, sender = step.sender, srubaName = step.srubaName }) => group ? step.writer : avatar === SRUBA ? { name: srubaName, sex: "m" } : sender;
+// A picture chosen by hand that shows somebody is that person's, so the chat isn't a group.
+const onePerson = avatar => ["person", "phoneCall", "historical", "footballer", "sruba", "own"].includes(avatar.split("/")[0]);
+
+// A picture chosen for one screenshot belongs to the whole chat, also where it started earlier.
+function describe(profile, steps, settings) {
+  const views = replay(profile, steps, settings, []);
+  if (!steps.some(step => step.manual?.avatar)) return views;
+  const faces = [];
+  steps.forEach((step, i) => { if (step.manual?.avatar) faces[views[i].from] = step.manual.avatar; });
+  return replay(profile, steps, settings, faces, views.altar);
+}
 
 // altar: the screenshot where the "ministranci" group starts. With more than one screenshot
 // the boy's message is on that one and the priest's on the next.
-function describe(profile, steps, settings, altar = -1) {
+function replay(profile, steps, settings, faces, altar = -1) {
   const phone = PHONES[profile.phone];
   let { time } = profile.start;
   const batteries = batteryLevels(profile, steps, settings, profile.phone);
@@ -262,39 +273,46 @@ function describe(profile, steps, settings, altar = -1) {
     if (step.switchWifi && !phone.wifiOnly) wifiOn = !wifiOn;
 
     let message = null;
-    const reply = steps.length > 1 && i === altar + 1;
-    if (altar >= 0 && (i === altar || reply)) {
-      const { altar: talk, left, height, frenchRoll } = steps[altar].chat;
-      chat = { group: true, avatar: talk.avatar, french: frenchRoll < settings.frenchChance, left, height, unread: reply ? 2 : 1 };
-      message = altarText(talk, reply || (steps.length === 1 && talk.second));
-    } else if (settings.messages && phone.chat !== false && step.messageRoll < settings.messageChance) {
-      if (chat && step.sameChat) {
-        chat = { ...chat, unread: chat.unread + step.extraUnread };
-      } else {
-        const group = step.chat.groupRoll < settings.groupChance;
-        if (group && found < 0 && step.chat.altar.roll < settings.altarChance) found = i;
-        chat = {
-          group,
-          avatar: group ? step.chat.groupAvatar : step.chat.avatar,
-          french: step.chat.frenchRoll < settings.frenchChance,
-          left: step.chat.left,
-          height: step.chat.height,
-          unread: 1,
-        };
-      }
+    const talk = () => {
       const said = talkText(step.talk, time, chat, whoWrites(step, chat));
       chat = { ...chat, mood: said.mood };
       message = chat.group ? `${step.writer.name}: ${said.text}` : said.text;
       const ending = step.emojiRoll < 0.45 && lastEmoji(EMOJI_ENDINGS, phone.emoji, step.emojiPick);
       if (chat.avatar === "phoneCall/0" && step.pickUpRoll < 0.9) message = "odbierz";
       else if (ending) message += ` ${ending}`;
+    };
+    const reply = altar !== null && steps.length > 1 && i === altar + 1;
+    if (altar !== null && altar >= 0 && (i === altar || reply)) {
+      const { altar: boys, left, height, frenchRoll } = steps[altar].chat, { sender, srubaName } = steps[altar], face = faces[altar];
+      chat = { from: altar, sender, srubaName, group: !face || !onePerson(face), avatar: face || boys.avatar, french: frenchRoll < settings.frenchChance, left, height, unread: reply ? 2 : 1 };
+      if (face) talk(); // another picture: no longer the altar boys
+      else message = altarText(boys, reply || (steps.length === 1 && boys.second));
+    } else if (settings.messages && phone.chat !== false && step.messageRoll < settings.messageChance) {
+      if (chat && step.sameChat) {
+        chat = { ...chat, unread: chat.unread + step.extraUnread };
+      } else {
+        const face = faces[i], group = step.chat.groupRoll < settings.groupChance && !(face && onePerson(face));
+        if (group && found < 0 && step.chat.altar.roll < settings.altarChance) found = i;
+        chat = {
+          from: i,
+          sender: step.sender,
+          srubaName: step.srubaName,
+          group,
+          avatar: face || (group ? step.chat.groupAvatar : step.chat.avatar),
+          french: step.chat.frenchRoll < settings.frenchChance,
+          left: step.chat.left,
+          height: step.chat.height,
+          unread: 1,
+        };
+      }
+      talk();
     } else if (chat && step.readRoll < (step.gap >= 10 ? 0.75 : 0.4)) {
       chat = null; // read it
     }
 
     const { manual = {} } = step; // values the user typed in
     let shown = manual.message === undefined ? chat && { ...chat, message }
-      : manual.message && { group: false, avatar: step.chat.avatar, left: step.chat.left, height: step.chat.height, unread: 1, ...chat, message: manual.message };
+      : manual.message && { from: i, group: false, avatar: faces[i] || step.chat.avatar, left: step.chat.left, height: step.chat.height, unread: 1, ...chat, message: manual.message };
     // What else is on the screen. When it is too much, some of it stays away.
     const battery = batteries[i], asked = (field, roll) => manual[field] === undefined ? roll : manual[field] !== "no" && manual[field] !== "none" && manual[field] !== "" && manual[field] !== false;
     const date = new Date(manual.time || time + step.second * 1000);
@@ -314,11 +332,12 @@ function describe(profile, steps, settings, altar = -1) {
     // The same message as a pop-up instead of a chat head.
     let banner = null;
     if (there.has("banner")) {
-      const isNew = shown && shown.message, group = Boolean(isNew && shown.group), avatar = isNew ? shown.avatar : step.chat.avatar;
+      const isNew = shown && shown.message, group = Boolean(isNew && shown.group), avatar = isNew ? shown.avatar : faces[i] || step.chat.avatar;
       const ministranci = avatar.startsWith("church/");
       banner = {
+        from: isNew ? shown.from : i,
         avatar,
-        name: ministranci ? "ministranci" : group ? [step.writer.name, ...step.others.filter(name => name !== step.writer.name)].join(", ") : whoWrites(step, { avatar }).name,
+        name: ministranci ? "ministranci" : group ? [step.writer.name, ...step.others.filter(name => name !== step.writer.name)].join(", ") : whoWrites(step, { ...(isNew ? shown : {}), avatar }).name,
         message: manual.banner || (isNew ? shown.message : talkText(step.talk, time, { avatar }, whoWrites(step, { avatar })).text),
       };
       shown = null;
@@ -350,6 +369,7 @@ function describe(profile, steps, settings, altar = -1) {
         ? { carrier: `${profile.stayHomeCarrier} #ZostanWDomu` } : {}),
       ...(manual.carrier ? { carrier: manual.carrier } : {}),
       scroll: step.scroll,
+      from: banner ? banner.from : shown ? shown.from : i, // where this chat started
       chat: shown,
       banner,
       slide: SLIDES[profile.phone] && asked("slide", step.slideRoll < settings.slideChance) ? step.slide : null,
@@ -367,7 +387,8 @@ function describe(profile, steps, settings, altar = -1) {
       scribble: scribbleFor(step.scribble, profile.phone, date, manual.scribble),
     };
   });
-  return altar < 0 && found >= 0 ? describe(profile, steps, settings, Math.max(0, Math.min(found, steps.length - 2))) : views;
+  views.altar = altar >= 0 ? altar : null; // null: there is none, so don't look again
+  return altar === -1 && found >= 0 ? replay(profile, steps, settings, faces, Math.max(0, Math.min(found, steps.length - 2))) : views;
 }
 
 const FACEBOOK_FROM = new Date(2016, 2, 1), FACEBOOK_TO = new Date(2020, 0, 1);
@@ -1535,7 +1556,7 @@ function viewsOf(fullProfile, steps) {
   return steps.map((step, i) => {
     // Facebook's photo viewer is always black.
     const { passRolls, crunchRoll, crunchRolls, manual = {} } = step, { time, facebook } = moments[i];
-    const marks = marksFor(step, time, manual), frame = facebook ? null : frameFor(step, time, { ...manual, phone: profile.phone }, marks);
+    const marks = marksFor(step, time, manual), frame = facebook ? null : frameFor(step, time, { ...manual, phone: profile.phone, avatar: !moments[i].chat && !moments[i].banner && manual.avatar }, marks);
     return {
       ...profile, ...moments[i], frame,
       theme: facebook ? "dark" : frame ? frameTheme(frame, time) : theme, layout: frame ? "full" : settings.layout,
@@ -2096,7 +2117,7 @@ $("stage").addEventListener("touchend", e => {
 }, { passive: true });
 
 document.addEventListener("keydown", e => {
-  if (e.target.matches("select, input:not([type=checkbox], [type=range])")) return;
+  if ($("faces").open || e.target.matches("select, input:not([type=checkbox], [type=range])")) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
     e.preventDefault();
     undo();
@@ -2105,7 +2126,8 @@ document.addEventListener("keydown", e => {
     else if (selected.size) unselect();
   }
 });
-document.addEventListener("paste", e => addFiles([...e.clipboardData.files]));
+const takeFiles = files => $("faces").open ? cropFace(files[0]) : addFiles(files);
+document.addEventListener("paste", e => takeFiles([...e.clipboardData.files]));
 document.addEventListener("dragover", e => {
   if (!dragging) {
     e.preventDefault();
@@ -2124,7 +2146,7 @@ document.addEventListener("dragleave", e => {
 document.addEventListener("drop", e => {
   e.preventDefault();
   document.body.classList.remove("dropping");
-  if (!dragging) return addFiles([...e.dataTransfer.files]);
+  if (!dragging) return takeFiles([...e.dataTransfer.files]);
   const target = dropTarget(e);
   if (target) moveShot(dragging, target.phone, target.index);
 });
@@ -2203,6 +2225,7 @@ function showEdit() {
   allow("editMessage", PHONES[view.phone].chat !== false, "Not on this phone: Messenger had no chat heads yet");
   allow("editBanner", hasBanners(view.phone), "From Android 5");
   set("editBanner", view.banner?.message || "");
+  showFace();
   allow("editSlide", hasNotice(view), "Needs a pop-up, call or alert first");
   $("editSlide").value = view.slide == null ? "no" : "yes";
   allow("editShade", Boolean(SHADES[view.phone]), onlyOn(Object.keys(SHADES)));
