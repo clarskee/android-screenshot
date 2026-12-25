@@ -117,6 +117,7 @@ function drawPopups(ctx, view, top, height) {
   if (view.call != null || view.rcb) drawAlerts(ctx, view, top);
   if (view.volume != null && tall > (SIDE_PANELS.includes(view.phone) ? 420 : 240)) drawVolume(ctx, view, top, height);
   if (view.toast || view.low || view.lastShot) drawExtras(ctx, view, top, height);
+  if (view.tint) drawTint(ctx);
 }
 
 // ---------- volume ----------

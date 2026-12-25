@@ -206,3 +206,11 @@ The marks of JBZD (two versions), KWEJK.pl (two versions), Wiocha.pl, Besty.pl, 
 - The alerts were really sent by [RCB](https://www.gov.pl/web/rcb), mostly between 2021 and 2024; only the date in the brackets is changed to the screenshot's, so an older screenshot can show a later alert's words. The sender's name "ALERT RCB" is set by [the regulation of December 2018](https://eli.gov.pl/eli/DU/2018/2309/ogl/pol/pdf).
 - Left out: calls on the LG G2, Galaxy S4 and S6, the Huawei phones and the P40 Lite, because their pop-ups were not found. Android 4.4 and older had none: a call covered the whole screen.
 - Not from files: the Polish words on the Galaxy S24 (taken from the older Samsungs, because the S24 files found have no Polish); the buttons under Samsung's and Huawei's alerts; the space around the S10 and S24 cards; the colour of the letter circles after 2018; how many lines of an alert are shown; "Numer prywatny" on the Nexus and Redmi; the shadows. No screenshots of the same phones were compared.
+
+## Keyboards and the blue light filter
+
+- Sizes, colours, key backgrounds and icons are read from the keyboard apps themselves: Google Keyboard 1.0 (Nexus 4, Nexus 5 on Android 4.4) and 4.0 (Nexus 5 on Android 5), Gboard 6.8 and 7.7 (Nexus 5X, Pixel 2 and 3), 11.2 (Pixel 6) and 13.7 (Pixel 8).
+- The "hide the keyboard" and "change the keyboard" buttons are from Android's source code. The Material You colours are Android's default blue.
+- The blue light filter is Twilight's colour at its own default setting (1500 K, 40%). Filters built into later phones don't show in screenshots.
+- Not confirmed: the bottom bar's colour under the Pixel 2 and 3 keyboards; which of Gboard 13.7's two colour rules a Pixel 8 used; its panel colour, worked out from the rule; its shift and enter icons, taken from version 11.2; that the row above the keys was folded up.
+- Left out so far: Samsung, LG, Xiaomi, Huawei and Android 2.3 keyboards.

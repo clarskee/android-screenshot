@@ -118,8 +118,12 @@
       <input id="toastChance" type="range" min="0" max="100" step="5"><small>“Zapisano zdjęcie”, “Brak połączenia z internetem”…</small></label>
     <label class="range">Previous screenshot <span id="lastShotChanceText"></span>
       <input id="lastShotChance" type="range" min="0" max="100" step="5"><small>Its thumbnail or “Zapisywanie zrzutu ekranu...”, on phones that had one</small></label>
+    <label class="range">Keyboard left open <span id="keyboardChanceText"></span>
+      <input id="keyboardChance" type="range" min="0" max="100" step="5"><small>The one the phone came with</small></label>
+    <label class="range">Blue light filter <span id="tintChanceText"></span>
+      <input id="tintChance" type="range" min="0" max="100" step="5"><small>Only at night, on phones up to Android 7</small></label>
     <label>Most at once <input id="limit" type="number" min="0" max="5" step="1" inputmode="numeric"></label>
-    <p class="hint">Counts the volume slider, pop-ups, calls, alerts, battery warning, toast and previous screenshot.</p>
+    <p class="hint">Counts the volume slider, pop-ups, calls, alerts, battery warning, toast, previous screenshot, keyboard and blue light filter.</p>
     <label class="range">#ZostanWDomu <span id="stayHomeChanceText"></span>
       <input id="stayHomeChance" type="range" min="0" max="100" step="5"><small>Huawei P40 Lite, spring 2020</small></label>
   </section>
@@ -178,6 +182,8 @@
     <label>Toast <input id="editToast" type="text" list="toasts" placeholder="None" maxlength="90" autocomplete="off"></label>
     <datalist id="toasts"></datalist>
     <label>Previous screenshot <select id="editLastShot"><option value="no">Not shown</option><option value="yes">Shown</option></select></label>
+    <label>Blue light filter <select id="editTint"><option value="no">Off</option><option value="yes">On</option></select></label>
+    <label>Keyboard <select id="editKeyboard"><option value="no">Not shown</option><option value="yes">Shown</option></select></label>
     <label>Scribble <select id="editScribble"></select></label>
     <label>Open in <select id="editOpened"></select></label>
     <label>Address <input id="editUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
@@ -216,6 +222,8 @@
 <script src="extras.js"></script>
 <script src="alerts-assets.js"></script>
 <script src="alerts.js"></script>
+<script src="keyboards-assets.js"></script>
+<script src="keyboards.js"></script>
 <script src="scribble.js"></script>
 <script src="app.js"></script>
 </body>

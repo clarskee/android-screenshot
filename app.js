@@ -192,6 +192,9 @@ function randomEvents() {
     toastRoll: Math.random() * 100,
     toastPick: Math.random(),
     lastShotRoll: Math.random() * 100,
+    tintRoll: Math.random() * 100,
+    keyboardRoll: Math.random() * 100,
+    keyboardCapital: chance(0.6), // an empty field starts with a capital letter
     limitRoll: Math.random(), // which of them stay when there are too many
     others: sample(GROUP_NAMES, 2), // more people in a group without a name
     scribble: { roll: Math.random() * 100, rainbowRoll: Math.random() * 100, penRoll: Math.random(), seed: int(1, 2 ** 31) },
@@ -293,6 +296,8 @@ function describe(profile, steps, settings, altar = -1) {
       rcb: hasAlerts(profile.phone, date) && asked("rcb", step.rcbRoll < settings.rcbChance),
       low: Boolean(LOW_BATTERY[profile.phone]) && asked("low", battery.low),
       toast: asked("toast", step.toastRoll < settings.toastChance),
+      tint: TINT_PHONES.includes(profile.phone) && asked("tint", isNight(date) && step.tintRoll < settings.tintChance),
+      keyboard: hasKeyboard(profile.phone) && asked("keyboard", step.keyboardRoll < settings.keyboardChance),
       lastShot: Boolean(LAST_SHOT[profile.phone]) && asked("lastShot", step.lastShotRoll < settings.lastShotChance),
     };
     const there = choosePopups(profile.phone, Object.keys(wants).filter(id => wants[id]), Object.keys(manual), step.limitRoll, settings.limit);
@@ -343,6 +348,8 @@ function describe(profile, steps, settings, altar = -1) {
       low: there.has("low"),
       toast: there.has("toast") ? manual.toast || TOASTS[Math.floor(step.toastPick * TOASTS.length)] : null,
       lastShot: there.has("lastShot"),
+      tint: there.has("tint"),
+      keyboard: there.has("keyboard") ? step.keyboardCapital ? "capital" : "small" : null,
       scribble: scribbleFor(step.scribble, profile.phone, date, manual.scribble),
     };
   });
@@ -400,8 +407,9 @@ async function loadAssets() {
   const font = new FontFace("Phone", `url(${FONT})`, { weight: "100 900", stretch: "75% 100%" });
   const others = [["Droid", "Droid", "400"], ["Droid", "DroidBold", "700"], ["Choco", "Choco", "400"], ["Cool", "Cool", "400"], ["Rosemary", "Rosemary", "400"], ["Condensed", "Condensed", "400"], ["Google", "Google", "500"]]
     .map(([family, file, weight]) => new FontFace(family, `url(${PHONE_FONTS[file]})`, { weight }));
+  others.push(new FontFace("Keys", `url(${KEYBOARD_FONT})`));
   for (const face of await Promise.all([font, ...others].map(face => face.load()))) document.fonts.add(face);
-  await Promise.all([...Object.values(MARKS), ...Object.values(POPUPS), ...Object.values(EXTRAS), ...Object.values(ALERTS), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
+  await Promise.all([...Object.values(MARKS), ...Object.values(POPUPS), ...Object.values(EXTRAS), ...Object.values(ALERTS), ...Object.values(KEYBOARD), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
     .map(async asset => images.set(asset, await loadImage(asset.src))));
 }
 
@@ -1018,7 +1026,9 @@ function drawPhoneButtons(ctx, view, colors, height) {
   if (phone.pill) return bar(28, 10, y);
   ctx.globalAlpha = phone.navDim || 1;
   for (const [name, at] of phone.buttons || []) {
-    const asset = ICONS[phone.buttonsFrom || phone.icons][name], w = asset.w * k, h = asset.h * k;
+    // Back becomes an arrow down while the keyboard is open.
+    const closes = name === "back" && view.keyboard && height / k - (phone.nav || 0) >= 420 && KEYBOARDS[view.phone].back;
+    const asset = closes ? KEYBOARD[closes] : ICONS[phone.buttonsFrom || phone.icons][name], w = asset.w * k, h = asset.h * k;
     ctx.drawImage(recolour(asset, phone.themes ? color : null), at * OUT_W - w / 2, y - h / 2, w, h);
     if (name === "home" && phone.homeRing) {
       ctx.strokeStyle = color;
@@ -1107,6 +1117,7 @@ function drawPhone(photo, view) {
   if (view.chat) drawChat(ctx, view, bar, room);
   drawPhoneBar(ctx, view, colors);
   drawPhoneButtons(ctx, view, colors, height);
+  if (view.keyboard) drawKeyboard(ctx, view, height);
   drawPopups(ctx, view, bar, height);
   return canvas;
 }
@@ -1157,7 +1168,7 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, limit: 1, scribbleChance: 10, rainbowChance: 50, facebookChance: 30, messengerChance: 15, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, facebookChance: 30, messengerChance: 15, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
 settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
 if (!settings.eras.length) settings.eras = DEFAULTS.eras;
@@ -1783,7 +1794,7 @@ function nudge(by) {
   moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
 }
 
-const CHANCES = ["scribbleChance", "rainbowChance", "bannerChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", "webChance", "googleChance", "markChance"];
+const CHANCES = ["scribbleChance", "rainbowChance", "bannerChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", "webChance", "googleChance", "markChance"];
 
 const tripsText = n => n ? `${n} ${n === 1 ? "time" : "times"}` : "never, original file";
 
@@ -2010,6 +2021,10 @@ function showEdit() {
   $("editLow").value = view.low ? "yes" : "no";
   set("editToast", view.toast || "");
   $("editLastShot").closest("label").hidden = !LAST_SHOT[view.phone];
+  $("editTint").closest("label").hidden = !TINT_PHONES.includes(view.phone);
+  $("editTint").value = view.tint ? "yes" : "no";
+  $("editKeyboard").closest("label").hidden = !hasKeyboard(view.phone);
+  $("editKeyboard").value = view.keyboard ? "yes" : "no";
   $("editLastShot").value = view.lastShot ? "yes" : "no";
   $("editScribble").disabled = !canScribble(view);
   $("editScribble").replaceChildren(new Option(canScribble(view) ? "None" : "Nothing to hide here", "none"),
@@ -2059,6 +2074,8 @@ $("editCall").oninput = e => { const name = e.target.value.trim(); setManual("ca
 $("editRcb").oninput = e => setManual("rcb", e.target.value.trim());
 $("editLow").onchange = e => setManual("low", e.target.value);
 $("editToast").oninput = e => setManual("toast", e.target.value.trim());
+$("editTint").onchange = e => setManual("tint", e.target.value);
+$("editKeyboard").onchange = e => setManual("keyboard", e.target.value);
 $("editLastShot").onchange = e => setManual("lastShot", e.target.value);
 $("editOpened").onchange = e => setManual("opened", e.target.value);
 $("editUrl").oninput = e => setManual("url", e.target.value.trim());

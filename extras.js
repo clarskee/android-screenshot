@@ -23,6 +23,8 @@ function choosePopups(phone, wanted, manual, roll, limit) {
     volume: SIDE_PANELS.includes(phone) ? "side" : /^(gingerbread|nexus4|nexus5|galaxyS3|huawei|huaweiDual)$/.test(phone) ? "middle" : "top",
     low: LOW_BATTERY[phone] === "dialog" ? "middle" : "top",
     toast: "bottom",
+    keyboard: "bottom",
+    tint: "over",
     lastShot: { ticker: "bar", top: "top", corner: "bottom" }[LAST_SHOT[phone]],
   };
   const byHand = wanted.filter(id => manual.includes(id)), others = wanted.filter(id => !manual.includes(id));
