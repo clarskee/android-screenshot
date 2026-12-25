@@ -218,6 +218,19 @@ function randomStep() {
     switchWifi: gap >= 20 && chance(0.3),
     rescue: int(25, 60), // charged by this much if the battery would have died
     ...randomEvents(),
+    ...randomPicture(),
+  };
+}
+
+// What happened to the picture itself: where it is open, its watermark and its compression.
+function randomPicture() {
+  return {
+    frame: randomFrame(),
+    markRoll: Math.random() * 100,
+    markPick: Math.random(),
+    passRolls: Array.from({ length: 6 }, Math.random),
+    crunchRoll: Math.random() * 100,
+    crunchRolls: Array.from({ length: 3 }, Math.random),
   };
 }
 
@@ -263,30 +276,34 @@ function describe(profile, steps, settings, altar = -1) {
       chat = null; // read it
     }
 
-    const date = new Date(time + step.second * 1000);
+    const { manual = {} } = step; // values the user typed in
+    const date = new Date(manual.time || time + step.second * 1000);
     // This photo viewer looked like this from the start of reactions until about 2019.
-    const post = date >= FACEBOOK_FROM && date < FACEBOOK_TO && step.facebookRoll < settings.facebookChance && step.facebook;
+    const post = date >= FACEBOOK_FROM && date < FACEBOOK_TO
+      && (manual.opened ? manual.opened === "facebook" : step.facebookRoll < settings.facebookChance) && step.facebook;
     const [before, caption] = post ? post.caption : [];
     const first = post && lastEmoji([before.trim()], phone.emoji, 0);
     return {
       time: date.getTime(),
       hour: date.getHours(),
       minute: date.getMinutes(),
-      battery: Math.round(battery),
-      charging: (step.charge > 0 || Boolean(profile.tethered)) && battery < 99,
+      battery: manual.battery ?? Math.round(battery),
+      charging: manual.charging ?? ((step.charge > 0 || Boolean(profile.tethered)) && battery < 99),
       facebook: post && {
         ...post,
         reactions: date >= FLOWER_FROM && step.flowerRoll < settings.flowerChance
           ? [post.reactions[0], "thankful", ...post.reactions.slice(1, 2)] : post.reactions,
         caption: `${first ? `${first} ` : ""}${caption}${before ? "" : ` ${lastEmoji(["😂", "😂😂", "👍", "🔥", "😜", "😍", "🙈", "😭"], phone.emoji, post.emojiPick)}`}`,
       },
-      signal: clamp(profile.signal + step.signalShift, 1, 4),
-      wifi: wifiOn ? clamp(profile.wifi + step.wifiShift, 1, 4) : 0,
+      signal: manual.signal ?? clamp(profile.signal + step.signalShift, 1, 4),
+      wifi: manual.wifi ?? (wifiOn ? clamp(profile.wifi + step.wifiShift, 1, 4) : 0),
       activity: step.activity,
       ...(phone.stayHome && profile.stayHomeRoll < settings.stayHomeChance
         ? { carrier: `${profile.stayHomeCarrier} #ZostanWDomu` } : {}),
+      ...(manual.carrier ? { carrier: manual.carrier } : {}),
       scroll: step.scroll,
-      chat: chat && { ...chat, message },
+      chat: manual.message === undefined ? chat && { ...chat, message }
+        : manual.message && { group: false, avatar: step.chat.avatar, left: step.chat.left, height: step.chat.height, unread: 1, ...chat, message: manual.message },
     };
   });
   return altar < 0 && found >= 0 ? describe(profile, steps, settings, Math.max(0, Math.min(found, steps.length - 2))) : views;
@@ -294,16 +311,26 @@ function describe(profile, steps, settings, altar = -1) {
 
 const FACEBOOK_FROM = new Date(2016, 2, 1), FACEBOOK_TO = new Date(2020, 0, 1);
 
-// Each phone names its screenshots the way its own software did.
-function fileName({ time, phone, facebook }) {
+// Each phone names its screenshots the way its own software did,
+// and so do Messenger and Facebook when a picture is saved from them.
+const APP_FILES = {
+  gallery: ["Gallery", "miui.gallery", "android.gallery3d"], facebook: ["Facebook", "facebook.katana"],
+  messenger: ["Messenger", "facebook.orca"], link: ["Messenger", "facebook.orca"], web: ["Chrome", "android.chrome", "android.chrome"], google: ["Chrome", "android.chrome", "android.chrome"],
+};
+function fileName({ time, phone, facebook, frame, passes = [], pictureId }) {
+  const [label, miui, huawei] = APP_FILES[frame ? frame.id : facebook ? "facebook" : "gallery"];
+  const app = passes.length && passes[passes.length - 1].app;
+  if (app === "messenger") return `received_${pictureId}.jpeg`;
+  if (app === "facebook") return `FB_IMG_${time + pictureId % 1000}.jpg`;
+  const type = PHONES[phone].jpg ? "jpg" : "png";
   const d = new Date(time), day = [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())];
   const clock = [pad(d.getHours()), pad(d.getMinutes()), pad(d.getSeconds())];
   const style = PHONES[phone].file, dashes = [...day, ...clock].join("-");
-  if (style === "dashes") return `Screenshot_${dashes}.jpg`;
-  if (style === "miui") return `Screenshot_${dashes}-${String(time / 1000 % 997 | 0).padStart(3, "0")}_com.${facebook ? "facebook.katana" : "miui.gallery"}.jpg`;
-  if (style === "compact") return `Screenshot_${day.join("")}-${clock.join("")}.jpg`;
-  if (phone === "p40lite") return `Screenshot_${day.join("")}_${clock.join("")}_com.android.gallery3d.jpg`;
-  return `Screenshot_${day.join("")}_${clock.join("")}_${facebook ? "Facebook" : "Gallery"}.jpg`;
+  if (style === "dashes") return `Screenshot_${dashes}.${type}`;
+  if (style === "miui") return `Screenshot_${dashes}-${String(time / 1000 % 997 | 0).padStart(3, "0")}_com.${miui}.${type}`;
+  if (style === "compact") return `Screenshot_${day.join("")}-${clock.join("")}.${type}`;
+  if (phone === "p40lite") return `Screenshot_${day.join("")}_${clock.join("")}_com.${huawei}.${type}`;
+  return `Screenshot_${day.join("")}_${clock.join("")}_${label}.${type}`;
 }
 
 // ---------- drawing ----------
@@ -334,7 +361,7 @@ async function loadAssets() {
   const others = [["Droid", "Droid", "400"], ["Droid", "DroidBold", "700"], ["Choco", "Choco", "400"], ["Cool", "Cool", "400"], ["Rosemary", "Rosemary", "400"], ["Condensed", "Condensed", "400"], ["Google", "Google", "500"]]
     .map(([family, file, weight]) => new FontFace(family, `url(${PHONE_FONTS[file]})`, { weight }));
   for (const face of await Promise.all([font, ...others].map(face => face.load()))) document.fonts.add(face);
-  await Promise.all([...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
+  await Promise.all([...Object.values(MARKS), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
     .map(async asset => images.set(asset, await loadImage(asset.src))));
 }
 
@@ -586,8 +613,13 @@ function drawScreenshot(photo, phone, theme, layout) {
   ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const w = Math.round(pw * scale), h = Math.round(ph * scale);
-  ctx.drawImage(photo, Math.round((OUT_W - w) / 2), STATUS_H + Math.round((room - h) / 2), w, h);
+  if (phone.frame) drawFrame(ctx, phone, photo, OUT_W / 360, STATUS_H, STATUS_H + room);
+  else ctx.drawImage(photo, Math.round((OUT_W - w) / 2), STATUS_H + Math.round((room - h) / 2), w, h);
 
+  if (phone.frame?.bar) {
+    ctx.fillStyle = phone.frame.bar;
+    ctx.fillRect(0, 0, OUT_W, STATUS_H);
+  }
   if (phone.chat) drawChat(ctx, phone, STATUS_H, room);
   drawStatusBar(ctx, phone, theme);
   const navY = (STATUS_H + room) / U + 60, size = 54;
@@ -1012,10 +1044,11 @@ function drawPhone(photo, view) {
   ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, OUT_W, height);
   const w = Math.round(pw * scale), h = Math.round(ph * scale);
-  ctx.drawImage(photo, Math.round((OUT_W - w) / 2), bar + Math.round((room - h) / 2), w, h);
+  if (view.frame) drawFrame(ctx, view, photo, k, bar, height - nav);
+  else ctx.drawImage(photo, Math.round((OUT_W - w) / 2), bar + Math.round((room - h) / 2), w, h);
   if (view.facebook) drawFacebook(ctx, view, bar, height - nav);
-  if (colors.bar) {
-    ctx.fillStyle = colors.bar;
+  if (view.frame?.bar || colors.bar) {
+    ctx.fillStyle = view.frame?.bar || colors.bar;
     ctx.fillRect(0, 0, OUT_W, bar);
   }
   if (view.chat) drawChat(ctx, view, bar, room);
@@ -1070,7 +1103,7 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, facebookChance: 30, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, facebookChance: 30, messengerChance: 15, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
 settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
 if (!settings.eras.length) settings.eras = DEFAULTS.eras;
@@ -1104,7 +1137,7 @@ const known = new Set();  // every screenshot whose memory isn't freed yet
 let past = [];
 
 function remember() {
-  past.push(phones.map(phone => ({ phone, profile: phone.profile, shots: phone.shots.map(shot => [shot, shot.step]) })));
+  past.push(phones.map(phone => ({ phone, profile: phone.profile, shots: phone.shots.map(shot => [shot, shot.step, shot.photo, shot.run]) })));
   past = past.slice(-30);
   free();
 }
@@ -1113,7 +1146,7 @@ function undo() {
   const before = past.pop();
   if (!before) return;
   phones = before.map(({ phone, profile, shots }) => {
-    for (const [shot, step] of shots) shot.step = step;
+    for (const [shot, step, photo, run] of shots) Object.assign(shot, { step, photo, run });
     return Object.assign(phone, { profile, shots: shots.map(([shot]) => shot) });
   });
   update();
@@ -1126,7 +1159,8 @@ function free() {
     if (used.has(shot)) continue;
     known.delete(shot);
     URL.revokeObjectURL(shot.url);
-    shot.photo?.close?.();
+    for (const photo of [shot.photo, ...shot.earlier]) photo?.close?.();
+    shot.crunched?.photo.close();
   }
 }
 
@@ -1187,7 +1221,7 @@ function reroll(shot) {
     const total = shot.step.gap + next.step.gap;
     const options = Array.from({ length: total - 1 }, (_, i) => i + 1);
     const others = options.filter(gap => gap !== shot.step.gap);
-    shot.step = { ...shot.step, ...randomEvents(), gap: pick(others.length ? others : options) };
+    shot.step = { ...shot.step, ...randomEvents(), ...randomPicture(), manual: undefined, gap: pick(others.length ? others : options) };
     next.step = { ...next.step, gap: total - shot.step.gap };
   } else {
     shot.step = randomStep();
@@ -1211,6 +1245,59 @@ function moveShot(shot, phone, index) {
   phone.shots.splice(index, 0, shot);
   update();
 }
+
+// A later phone than the one a screenshot was taken on.
+function laterProfile(time, avoid) {
+  const later = ids => ids.filter(id => new Date(PHONES[id].to) > time);
+  const ids = Object.keys(PHONES), mine = later(ids.filter(id => settings.eras.includes(PHONES[id].era)));
+  const options = mine.length ? mine : later(ids), others = options.filter(id => id !== avoid);
+  const id = others.length ? pick(others) : options[0] || avoid;
+  let profile;
+  for (let i = 0; i < 60; i++) {
+    profile = randomProfile(settings.eras, id);
+    if (profile.start.time > time) return profile;
+  }
+  return { ...profile, start: { ...profile.start, time: time + int(60, 20000) * 60000 } };
+}
+
+// The finished screenshots become the photos: somebody else opens them, screenshots them and sends them on.
+async function rerun(shots) {
+  if (busy) return;
+  busy = true;
+  document.body.classList.add("rerunning");
+  try {
+    const chosen = new Set(), pictures = new Map();
+    await inParallel(shots.map(shot => async () => {
+      await ensure(shot);
+      if (shot.blob) pictures.set(shot, await openPhoto(shot.blob));
+    }));
+    const now = allShots();
+    for (const shot of shots) if (pictures.has(shot) && now.includes(shot)) chosen.add(shot);
+    if (!chosen.size) return;
+    remember();
+    for (const phone of [...phones]) {
+      const picked = phone.shots.filter(shot => chosen.has(shot));
+      if (!picked.length) continue;
+      const profile = laterProfile(Math.max(...picked.map(shot => shot.view.time)), phone.profile.phone);
+      for (const shot of picked) {
+        shot.earlier.push(shot.photo);
+        Object.assign(shot, { photo: pictures.get(shot), run: ++runs, step: randomStep() });
+      }
+      if (picked.length === phone.shots.length) phone.profile = profile;
+      else {
+        phone.shots = phone.shots.filter(shot => !chosen.has(shot));
+        phones.splice(phones.indexOf(phone) + 1, 0, { profile, shots: picked, ...phoneElements() });
+      }
+    }
+    await update();
+  } catch (error) {
+    say(error.message);
+  } finally {
+    busy = false;
+    document.body.classList.remove("rerunning");
+  }
+}
+let busy = false, runs = 0;
 
 // Runs jobs a few at a time.
 async function inParallel(jobs, width = touch ? 2 : 4) {
@@ -1282,7 +1369,16 @@ function plan() {
     const theme = !PHONES[profile.phone].themes ? "dark" : settings.theme === "random" ? (dark ? "dark" : "light") : settings.theme;
     phone.shots.forEach((shot, i) => {
       // Facebook's photo viewer is always black.
-      shot.view = { ...profile, ...moments[i], theme: moments[i].facebook ? "dark" : theme, layout: settings.layout };
+      const { passRolls, crunchRoll, crunchRolls, manual = {} } = shot.step, { time, facebook } = moments[i];
+      const marks = marksFor(shot.step, time, manual), frame = facebook ? null : frameFor(shot.step, time, manual, marks);
+      shot.view = {
+        ...profile, ...moments[i], frame, run: shot.run,
+        theme: facebook ? "dark" : frame ? frameTheme(frame, time) : theme, layout: frame ? "full" : settings.layout,
+        marks,
+        passes: manual.passes || passesFor(settings.trips, PHONES[profile.phone].screen, time, passRolls),
+        crunch: crunchRoll < settings.crunchChance ? photoPasses(time, crunchRolls) : [],
+        pictureId: 1e15 + Math.floor(passRolls[5] * 8e15), // like the number in Messenger's file names
+      };
       shot.wanted = JSON.stringify(shot.view);
     });
   }
@@ -1295,6 +1391,42 @@ async function loadEmoji(set) {
   loadedEmoji.add(set);
 }
 
+// The photo as it goes into the screenshot: sometimes with a watermark, or already compressed a few times.
+async function photoFor(shot, { marks, crunch, run }) {
+  if (!crunch.length && !marks.length) return shot.photo;
+  const key = JSON.stringify([marks, crunch, run]);
+  if (shot.crunched?.key === key) return shot.crunched.photo;
+  const { naturalWidth: width, naturalHeight: height } = shot.photo;
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  canvas.getContext("2d").drawImage(shot.photo, 0, 0);
+  for (const mark of marks) drawMark(canvas, mark);
+  let picture;
+  try {
+    if (crunch.length) ({ picture } = await passAround(canvas, crunch));
+    else picture = await createImageBitmap(canvas);
+  } catch { // too large for this browser: use it as it is
+    return shot.photo;
+  }
+  canvas.width = canvas.height = 0;
+  shot.crunched?.photo.close();
+  shot.crunched = { key, photo: Object.assign(picture, { naturalWidth: picture.width, naturalHeight: picture.height }) };
+  return picture;
+}
+
+async function toFile(canvas, { phone, passes }) {
+  try {
+    if (passes.length) {
+      const { blob, picture } = await passAround(canvas, passes);
+      picture.close();
+      return blob;
+    }
+    if (PHONES[phone].jpg) return await encodeJpeg(canvas, qualityTables(100));
+    return await new Promise(done => canvas.toBlob(done, "image/png"));
+  } catch {
+    return null;
+  }
+}
+
 // Draws the shot unless its image is already up to date.
 function ensure(shot) {
   shot.work ||= make(shot).finally(() => { shot.work = null; });
@@ -1305,16 +1437,17 @@ async function make(shot) {
   await Promise.all([ready, shot.opening]);
   while (shot.photo && shot.made !== shot.wanted) {
     const { view, wanted } = shot;
-    const avatar = view.chat?.avatar;
-    if (avatar && !images.has(avatar)) {
+    for (const avatar of [view.chat?.avatar, ...(view.frame?.pictures || [])]) {
+      if (!avatar || images.has(avatar)) continue;
       const [category, index] = avatar.split("/");
       images.set(avatar, await loadImage(AVATARS[category][index]));
     }
     await loadEmoji(PHONES[view.phone].emoji);
+    const photo = await photoFor(shot, view);
     const canvas = PHONES[view.phone].oneui
-      ? drawScreenshot(shot.photo, view, THEMES[view.theme], view.layout)
-      : drawPhone(shot.photo, view);
-    const blob = await new Promise(done => canvas.toBlob(done, "image/jpeg", 0.95));
+      ? drawScreenshot(photo, view, THEMES[view.theme], view.layout)
+      : drawPhone(photo, view);
+    const blob = await toFile(canvas, view);
     canvas.width = canvas.height = 0; // Safari holds on to canvas memory otherwise
     if (!blob) throw new Error("A photo is too tall for this browser. Use Full screen in Settings.");
     if (shot.wanted !== wanted) continue; // changed meanwhile
@@ -1374,7 +1507,7 @@ async function filesFor(shots) {
     await ensure(shot);
     if (!shot.blob) continue; // the photo couldn't be opened
     let name = fileName(shot.view);
-    for (let n = 1; used.has(name); n++) name = fileName(shot.view).replace(".jpg", `_${n}.jpg`);
+    for (let n = 1; used.has(name); n++) name = fileName(shot.view).replace(/\.\w+$/, `_${n}$&`);
     used.add(name);
     files.push({ name, blob: shot.blob });
   }
@@ -1482,7 +1615,7 @@ function newShot() {
   const check = element("input", "check");
   check.type = "checkbox";
   const time = element("span", "time");
-  const shot = { img, open, check, time, step: randomStep() };
+  const shot = { img, open, check, time, step: randomStep(), run: 0, earlier: [] };
   shot.opening = new Promise(done => { shot.opened = done; });
   known.add(shot);
   shot.tile = element("div", "tile", open, element("label", "pick", check), element("div", "actions", time,
@@ -1576,6 +1709,7 @@ function showDetails() {
   const shots = allShots(), phone = phoneOf(viewing), at = phone.shots.indexOf(viewing);
   const { view } = viewing;
   $("where").textContent = `${PHONES[view.phone].name}, ${clock(view)}, ${view.battery}%`;
+  if (!$("edit").hidden) showEdit();
   $("large").alt = `Screenshot from ${clock(view)}`;
   $("previous").disabled = viewing === shots[0];
   $("next").disabled = viewing === shots[shots.length - 1];
@@ -1593,11 +1727,15 @@ function nudge(by) {
   moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
 }
 
-const CHANCES = ["messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance"];
+const CHANCES = ["messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", "webChance", "googleChance", "markChance"];
+
+const tripsText = n => n ? `${n} ${n === 1 ? "time" : "times"}` : "never, original file";
 
 function showSettings() {
   $("layout").value = settings.layout;
   $("theme").value = settings.theme;
+  $("trips").value = settings.trips;
+  $("tripsText").textContent = tripsText(settings.trips);
   $("messages").checked = settings.messages;
   for (const box of document.querySelectorAll("[data-era]")) box.checked = settings.eras.includes(box.dataset.era);
   for (const id of CHANCES) {
@@ -1626,7 +1764,7 @@ $("eras").append(...ERAS.map(([id, label]) => {
   return element("label", "", label, box);
 }));
 
-for (const id of ["layout", "theme", "messages", ...CHANCES]) {
+for (const id of ["layout", "theme", "trips", "messages", ...CHANCES]) {
   const input = $(id);
   input.oninput = () => {
     settings[id] = input.type === "checkbox" ? input.checked : input.type === "range" ? Number(input.value) : input.value;
@@ -1657,6 +1795,9 @@ function toggleSettings(open = $("settings").hidden) {
 $("openSettings").onclick = () => toggleSettings();
 $("closeSettings").onclick = () => toggleSettings(false);
 $("undo").onclick = $("viewUndo").onclick = undo;
+$("rerunAll").onclick = () => rerun(allShots());
+$("selectedRerun").onclick = () => rerun(chosen());
+$("viewRerun").onclick = () => rerun([viewing]);
 $("randomAll").onclick = () => randomise(phones);
 $("onePhoneEach").onclick = onePhoneEach;
 $("newForAll").onclick = () => moveToNewPhone(allShots());
@@ -1673,9 +1814,10 @@ $("selectedShare").onclick = () => share(chosen());
 $("selectedRemove").onclick = () => removeShots(chosen());
 
 $("close").onclick = () => $("viewer").close();
-$("viewer").onclose = () => { viewing = null; };
+$("viewer").onclose = () => { viewing = null; toggleEdit(false); };
 $("viewer").onclick = e => { if (e.target === $("viewer") || e.target === $("stage")) $("viewer").close(); };
 $("viewer").onkeydown = e => {
+  if (e.target.matches("#edit *")) return;
   if (e.key === "ArrowLeft") turn(-1);
   if (e.key === "ArrowRight") turn(1);
   if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) reroll(viewing);
@@ -1751,3 +1893,93 @@ document.addEventListener("drop", e => {
 showSettings();
 ready = loadAssets();
 ready.catch(() => say("The icons didn't load. Reload the page."));
+
+// ---------- editing one screenshot by hand ----------
+
+const manualOf = shot => shot.step.manual || {};
+let typing = null; // the field being typed in: undo takes back all of it at once
+function setManual(field, value) {
+  if (typing !== field) remember();
+  typing = field;
+  viewing.step = { ...viewing.step, manual: { ...manualOf(viewing), [field]: value } };
+  updateSoon();
+}
+const localTime = time => {
+  const d = new Date(time);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+function toggleEdit(open = $("edit").hidden) {
+  $("edit").hidden = !open;
+  $("viewer").classList.toggle("editing", open);
+  $("viewEdit").setAttribute("aria-expanded", open);
+  if (open) showEdit();
+}
+
+$("editPhone").append(...Object.entries(PHONES).map(([id, { name }]) => new Option(name, id)));
+$("editMark").append(...Object.entries(MARK_NAMES).map(([id, name]) => new Option(name, id)));
+
+function showEdit() {
+  const { view } = viewing, manual = manualOf(viewing);
+  const set = (id, value) => { if (document.activeElement !== $(id)) $(id).value = value; };
+  set("editPhone", view.phone);
+  set("editTime", localTime(view.time));
+  set("editBattery", view.battery);
+  $("editCharging").checked = view.charging;
+  set("editSignal", view.signal);
+  set("editWifi", view.wifi);
+  $("editCarrier").closest("label").hidden = !PHONES[view.phone].carrier;
+  set("editCarrier", view.carrier || "");
+  set("editMessage", view.chat?.message || "");
+  $("editMessage").closest("label").hidden = PHONES[view.phone].chat === false;
+  // Only the apps whose design from that date is known.
+  $("editOpened").replaceChildren(new Option("Gallery", "gallery"), ...Object.entries(FRAMES)
+    .filter(([id]) => frameFits(id, view.time)).map(([id, { name }]) => new Option(name, id)));
+  $("editOpened").value = view.facebook ? "facebook" : view.frame?.id || "gallery";
+  $("editUrl").closest("label").hidden = !["web", "link"].includes(view.frame?.id);
+  set("editUrl", view.frame?.url || "");
+  set("editMark", view.marks[0] || "none");
+  $("route").replaceChildren(...view.passes.map((pass, i) => {
+    const chip = element("button", "chip", `${pass.app === "facebook" ? "Facebook" : "Messenger"} ${pass.limit}`);
+    chip.type = "button";
+    chip.title = "Take this one out";
+    chip.setAttribute("aria-label", `Take out ${chip.textContent}`);
+    chip.onclick = () => setRoute(route().filter((_, at) => at !== i));
+    return chip;
+  }));
+  $("routeEmpty").hidden = view.passes.length > 0;
+  $("editReset").disabled = !Object.keys(manual).length;
+}
+
+// The view catches up a moment later, so quick taps build on what was typed in.
+const route = () => manualOf(viewing).passes || viewing.view.passes;
+function setRoute(passes) {
+  typing = null;
+  setManual("passes", passes);
+}
+
+$("viewEdit").onclick = () => toggleEdit();
+$("editClose").onclick = () => toggleEdit(false);
+$("edit").onsubmit = e => e.preventDefault();
+$("edit").addEventListener("focusin", () => { typing = null; });
+$("editPhone").onchange = e => chooseModel(phoneOf(viewing), e.target.value);
+$("editTime").onchange = e => { const time = new Date(e.target.value).getTime(); if (time) setManual("time", time); };
+$("editBattery").oninput = e => { const n = Math.round(Number(e.target.value)); if (e.target.value && n >= 1 && n <= 100) setManual("battery", n); };
+$("editCharging").onchange = e => setManual("charging", e.target.checked);
+$("editSignal").onchange = e => setManual("signal", Number(e.target.value));
+$("editWifi").onchange = e => setManual("wifi", Number(e.target.value));
+$("editCarrier").oninput = e => setManual("carrier", e.target.value);
+$("editMessage").oninput = e => setManual("message", e.target.value);
+$("editOpened").onchange = e => setManual("opened", e.target.value);
+$("editUrl").oninput = e => setManual("url", e.target.value.trim());
+$("editMark").onchange = e => setManual("mark", e.target.value);
+$("addMessenger").onclick = () => setRoute([...route(), messengerPass(route().length ? pick(SCREENS) : PHONES[viewing.view.phone].screen)]);
+$("addFacebook").onclick = () => setRoute([...route(), facebookPass(viewing.view.time, Math.random())]);
+$("addSmall").onclick = () => setRoute([...route(), messengerPass(960)]);
+$("editReset").onclick = () => {
+  remember();
+  typing = null;
+  viewing.step = { ...viewing.step, manual: undefined };
+  document.activeElement.blur();
+  update();
+};

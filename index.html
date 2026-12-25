@@ -20,6 +20,8 @@
   <symbol id="i-left" viewBox="0 0 24 24"><path fill="currentColor" d="m14 18l-6-6l6-6l1.4 1.4l-4.6 4.6l4.6 4.6z"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path fill="currentColor" d="M12.6 12L8 7.4L9.4 6l6 6l-6 6L8 16.6z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path fill="currentColor" d="M7 19v-2h7.1q1.575 0 2.738-1T18 13.5T16.838 11T14.1 10H7.8l2.6 2.6L9 14L4 9l5-5l1.4 1.4L7.8 8h6.3q2.425 0 4.163 1.575T20 13.5t-1.737 3.925T14.1 19z"/></symbol>
+  <symbol id="i-rerun" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22q-1.875 0-3.512-.712t-2.85-1.925t-1.925-2.85T3 13h2q0 2.925 2.038 4.963T12 20t4.963-2.037T19 13t-2.037-4.962T12 6h-.15l1.55 1.55L12 9L8 5l4-4l1.4 1.45L11.85 4H12q1.875 0 3.513.713t2.85 1.925t1.925 2.85T21 13t-.712 3.513t-1.925 2.85t-2.85 1.925T12 22"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path fill="currentColor" d="M5 19h1.425L16.2 9.225L14.775 7.8L5 17.575zm-2 2v-4.25L16.2 3.575q.3-.275.663-.425t.762-.15t.775.15t.65.45L20.425 5q.3.275.438.65T21 6.4q0 .4-.137.763t-.438.662L7.25 21zM19 6.4L17.6 5zm-3.525 2.125l-.7-.725L16.2 9.225z"/></symbol>
 </svg>
 <input id="files" type="file" accept="image/*" multiple hidden>
 
@@ -28,6 +30,7 @@
   <div class="tools whenFull">
     <button type="button" data-add><svg aria-hidden="true"><use href="#i-add"/></svg><span>Add photos</span></button>
     <button type="button" id="randomAll" title="New random phones and moments for every photo"><svg aria-hidden="true"><use href="#i-reroll"/></svg><span>Randomize all</span></button>
+    <button type="button" id="rerunAll" title="Screenshot the screenshots again, on a later phone"><svg aria-hidden="true"><use href="#i-rerun"/></svg><span>Rerun all</span></button>
     <button type="button" id="undo" title="Undo (Ctrl+Z)" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
     <button type="button" id="shareAll"><svg aria-hidden="true"><use href="#i-share"/></svg><span>Share</span></button>
     <button type="button" id="downloadAll" class="main"><svg aria-hidden="true"><use href="#i-download"/></svg><span>Download all</span></button>
@@ -42,6 +45,7 @@
   <button type="button" id="selectAll">Select all</button>
   <div class="tools">
     <button type="button" id="selectedPhone" title="Put these together on a new phone"><svg aria-hidden="true"><use href="#i-phone"/></svg><span>New phone</span></button>
+    <button type="button" id="selectedRerun" title="Screenshot these again, on a later phone"><svg aria-hidden="true"><use href="#i-rerun"/></svg><span>Rerun</span></button>
     <button type="button" id="selectedShare"><svg aria-hidden="true"><use href="#i-share"/></svg><span>Share</span></button>
     <button type="button" id="selectedDownload"><svg aria-hidden="true"><use href="#i-download"/></svg><span>Download</span></button>
     <button type="button" id="selectedRemove"><svg aria-hidden="true"><use href="#i-delete"/></svg><span>Remove</span></button>
@@ -59,6 +63,13 @@
     </label>
   </section>
   <section>
+    <h3>The photo itself</h3>
+    <label class="range">Watermark <span id="markChanceText"></span>
+      <input id="markChance" type="range" min="0" max="100" step="5"></label>
+    <label class="range">Already crunchy <span id="crunchChanceText"></span>
+      <input id="crunchChance" type="range" min="0" max="100" step="5"></label>
+  </section>
+  <section>
     <h3>Messenger</h3>
     <label>Show messages <input id="messages" type="checkbox"></label>
     <label class="range">New message <span id="messageChanceText"></span>
@@ -71,11 +82,17 @@
       <input id="frenchChance" type="range" min="0" max="100" step="5"></label>
   </section>
   <section>
-    <h3>Facebook</h3>
-    <label class="range">Shown as a post <span id="facebookChanceText"></span>
+    <h3>Open in an app</h3>
+    <label class="range">Facebook post <span id="facebookChanceText"></span>
       <input id="facebookChance" type="range" min="0" max="100" step="5"><small>Phones from 2016 to 2019</small></label>
+    <label class="range">Messenger photo <span id="messengerChanceText"></span>
+      <input id="messengerChance" type="range" min="0" max="100" step="5"><small>2013 to 2017</small></label>
+    <label class="range">Link to the picture <span id="webChanceText"></span>
+      <input id="webChance" type="range" min="0" max="100" step="5"><small>From 2015: Chrome, or inside Messenger</small></label>
+    <label class="range">Google Images <span id="googleChanceText"></span>
+      <input id="googleChance" type="range" min="0" max="100" step="5"><small>2013 to 2018, 2020 to 2022</small></label>
     <label class="range">Flower reaction <span id="flowerChanceText"></span>
-      <input id="flowerChance" type="range" min="0" max="100" step="5"><small>Posts from May 2016</small></label>
+      <input id="flowerChance" type="range" min="0" max="100" step="5"><small>Facebook posts from May 2016</small></label>
   </section>
   <section>
     <h3>Status bar</h3>
@@ -98,6 +115,7 @@
     <img src="example.jpg" width="1080" height="2399" alt="Example: a mountain photo with a Samsung status bar, navigation buttons and a Messenger message">
   </div>
   <p id="status" role="status"></p>
+  <label id="wear" class="whenFull"><span>Sent around <strong id="tripsText"></strong></span><input id="trips" type="range" min="0" max="10" step="1"></label>
   <div id="arrange" class="whenFull">
     <span id="summary"></span>
     <button type="button" class="text" id="newForAll">One phone for all</button>
@@ -116,9 +134,29 @@
     <img id="large" alt="">
     <button type="button" class="icon" id="next" aria-label="Next" title="Next"><svg aria-hidden="true"><use href="#i-right"/></svg></button>
   </div>
+  <form id="edit" hidden aria-label="Edit this screenshot">
+    <header><h2>Edit</h2><button type="button" class="text" id="editReset">Back to random</button><button type="button" class="icon" id="editClose" aria-label="Close editing" title="Close editing"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <label>Phone <select id="editPhone"></select></label>
+    <label>Date and time <input id="editTime" type="datetime-local"></label>
+    <label>Battery <input id="editBattery" type="number" min="1" max="100" inputmode="numeric"></label>
+    <label>Charging <input id="editCharging" type="checkbox"></label>
+    <label>Signal <select id="editSignal"><option value="1">1 of 4</option><option value="2">2 of 4</option><option value="3">3 of 4</option><option value="4">4 of 4</option></select></label>
+    <label>Wi-Fi <select id="editWifi"><option value="0">Off</option><option value="1">1 of 4</option><option value="2">2 of 4</option><option value="3">3 of 4</option><option value="4">4 of 4</option></select></label>
+    <label>Operator <input id="editCarrier" type="text" maxlength="40" autocomplete="off"></label>
+    <label>Message <input id="editMessage" type="text" placeholder="None" autocomplete="off"></label>
+    <label>Open in <select id="editOpened"></select></label>
+    <label>Address <input id="editUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <label>Watermark <select id="editMark"><option value="none">None</option></select></label>
+    <h3>Sent through</h3>
+    <div id="route"></div>
+    <p id="routeEmpty">Nothing yet: this is the phone's own file.</p>
+    <div id="addRoute"><button type="button" id="addMessenger">+ Messenger</button><button type="button" id="addFacebook">+ Facebook</button><button type="button" id="addSmall">+ Old phone (960 px)</button></div>
+  </form>
   <p id="tip" hidden>Touch and hold the picture, then choose Save to Photos.</p>
   <div class="tools">
     <button type="button" id="viewReroll"><svg aria-hidden="true"><use href="#i-reroll"/></svg><span>Reroll</span></button>
+    <button type="button" id="viewRerun" title="Screenshot this again, on a later phone"><svg aria-hidden="true"><use href="#i-rerun"/></svg><span>Rerun</span></button>
+    <button type="button" id="viewEdit" aria-controls="edit" aria-expanded="false"><svg aria-hidden="true"><use href="#i-edit"/></svg><span>Edit</span></button>
     <button type="button" id="viewPhone"><svg aria-hidden="true"><use href="#i-phone"/></svg><span>Own phone</span></button>
     <button type="button" id="viewUndo" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
     <button type="button" id="earlier"><svg aria-hidden="true"><use href="#i-left"/></svg><span>Earlier</span></button>
@@ -133,6 +171,9 @@
 <script src="avatars.js"></script>
 <script src="phone-assets.js"></script>
 <script src="phones.js"></script>
+<script src="marks.js"></script>
+<script src="jpeg.js"></script>
+<script src="frames.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -159,3 +159,23 @@ The ministranci group's pictures, from Wikimedia Commons, cropped and resized:
 The NFC and USB tethering icons are from the phones' own software (Samsung, LG, Huawei, Xiaomi) and Android's source code.
 
 The 2013 chat head pictures are from Facebook 3.1 for Android.
+
+
+## Picture quality
+
+- Phone files: PNG or JPEG (quality 100, halved colour) as in each phone's own software. Android 2.3 saving PNG, and 1280-pixel screens on the older Huaweis, are assumptions.
+- Messenger: size and quality rule from version 80 of its app (2016), used for every year.
+- Facebook: 960 pixels from version 3.1 of its app (2013); 960 or 2048 pixels [measured in 2016](https://arxiv.org/html/1610.06347); quality of about 75 from [a study of photo-sharing services](https://arxiv.org/pdf/1912.11145.pdf); from 2018, the compression table found in pictures saved in December 2025 and January 2026. When Facebook switched to that table is not known.
+- How often a picture was passed around, and the screen sizes of the people it went through, are invented.
+
+## Apps a picture can be open in
+
+- Chrome's toolbar: icons, sizes and colours from the [Chromium source code](https://github.com/chromium/chromium), versions 55 to 120 (BSD licence). How a bare picture is laid out is from the same source.
+- Messenger's photo viewer: layouts and icons from Facebook 3.1 (2013) and Messenger 80 (2016). Its newer viewer is left out because no reliable source was found.
+- Links inside Messenger: the in-app browser of Messenger 80.
+- Google Images: measured from screenshots published by [OnlyGizmos](http://onlygizmos.com/google-finally-rolls-out-the-new-image-search-results-page-for-mobile/2015/08/) (2015) and [XDA](https://www.xda-developers.com/google-search-testing-redesigned-image-viewer-ui/) (2022), with Google's Material icons (Apache 2.0). The Polish wording there and in Messenger's photo count is translated, not taken from the apps.
+- Addresses follow the real sites' patterns, but the pictures they name are made up.
+
+## Watermarks
+
+The marks of JBZD (two versions), KWEJK.pl (two versions) and Wiocha.pl belong to those sites. They were recovered from memes of 2015 to 2024 kept by the [Internet Archive](https://web.archive.org/). Their exact start and end dates are estimates.
