@@ -249,3 +249,12 @@ The marks of JBZD (two versions), KWEJK.pl (two versions), Wiocha.pl, Besty.pl, 
 - Fonts: Open Sans (Apache 2.0) and Ionicons (MIT), from the site's own files.
 - The style sheet of June 2021 has the same rules; in May 2022 the page already had badges, so it is offered from June 2021 to April 2022. The page of 2020 is left out: its like button came from Facebook and no picture's page of that year was kept.
 - Titles, nicknames and comments are made up. The exact start and end dates are estimates.
+
+## How long the phones were used
+
+- Each phone gets dates from when it had that Android version until a few years later, because many people don't update or replace theirs. The last dates are estimates.
+
+## Names
+
+- Polish first names and surnames come from [Faker](https://github.com/joke2k/faker) (MIT licence, copyright Daniele Faraglia) and are put together at random.
+- The picture of "Śruba" is AI-generated and was supplied by the site's author.

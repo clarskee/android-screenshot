@@ -4,7 +4,6 @@
 // Older phones covered the whole screen when somebody called. For the other missing ones no real pop-up was found.
 const CALL_PHONES = ["nexus5lollipop", "nexus5x", "pixel2", "pixel3", "pixel6", "pixel8", "galaxyS8", "oneui", "galaxyS24", "redmi"];
 const PRIVATE_NUMBER = { galaxyS8: "Numer prywatny", oneui: "Numer prywatny", galaxyS24: "Numer prywatny", redmi: "Numer prywatny", nexus5lollipop: "Numer prywatny" };
-const CALLERS = ["Mama", "Mama", "Mama", ""]; // empty: a private number
 const callerName = (phone, name) => name || PRIVATE_NUMBER[phone] || "Numer prywatny";
 
 const RCB_FROM = new Date(2018, 11, 12); // the alerts started then; the sender's name is set by law

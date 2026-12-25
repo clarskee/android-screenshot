@@ -30,6 +30,7 @@ function sample(list, n) {
 // A moment from the time this phone was in use.
 // Facebook's Mother's Day flower, "Thankful", came on 5 May 2016 and stayed on the posts that got it.
 const FLOWER_FROM = new Date(2016, 4, 5);
+const STAY_HOME_TO = new Date(2020, 6, 1); // operators called themselves #ZostanWDomu in spring 2020
 
 function randomStart(phone) {
   const [from, to] = [PHONES[phone].from, PHONES[phone].to].map(day => new Date(`${day}T12:00`).getTime());
@@ -47,9 +48,9 @@ function randomPhone(eras, avoid) {
 
 const CARRIERS = ["Play", "Orange", "Plus", "T-Mobile"];
 
-function randomProfile(eras, id = randomPhone(eras)) {
+function randomProfile(eras, id = randomPhone(eras), start = randomStart(id)) {
   const phone = PHONES[id];
-  if (phone.oneui) return { phone: id, font: "Phone", ...oneUiProfile(id) };
+  if (phone.oneui) return { phone: id, font: "Phone", ...oneUiProfile(id, start) };
   const extras = [];
   if (chance(0.45)) extras.push(pick(["silent", "vibrate"]));
   if (chance(0.3)) extras.push("alarm");
@@ -58,7 +59,6 @@ function randomProfile(eras, id = randomPhone(eras)) {
   if (ICONS[phone.icons].nfc && chance(0.4)) extras.splice(phone.icons === "hw10" || !extras.includes("bluetooth") ? extras.length : -1, 0, "nfc");
   const [carrier, carrier2] = sample(CARRIERS, 2);
   const apps = sample(phone.apps || [], Math.min((phone.apps || []).length, int(0, 2)));
-  const start = randomStart(id);
   const special = appsFor(start.time);
   if (phone.sdcard && chance(0.3)) special.push("sdcard");
   const tethered = Boolean(ICONS[phone.icons].usb) && chance(0.12); // sharing its internet over USB, so also charging
@@ -95,8 +95,7 @@ function appsFor(time) {
   return apps;
 }
 
-function oneUiProfile(id) {
-  const start = randomStart(id);
+function oneUiProfile(id, start) {
   const network = pick(["lte", "lte", "lte_plus", "4g", "4g", "4g_plus", "5g", "h_plus", "h", "3g", "e"]);
   const extras = [];
   if (chance(0.3)) extras.push("alarm");
@@ -122,12 +121,6 @@ function oneUiProfile(id) {
   };
 }
 
-// Group chats show who wrote it: "Seba: siema".
-const GROUP_NAMES = [
-  "Seba", "Mati", "Kuba", "Młody", "Gruby", "Łysy", "Rudy", "Bartek", "Daro", "Krzychu", "Wujek Andrzej",
-  "Karolina", "Ola", "Natalia", "Kinga", "Patryk", "Adrian", "Siwy", "Mama", "Paweł", "Zuza", "Misiek",
-];
-
 // The "ministranci" group: an altar boy, then the priest.
 const ALTAR_BOYS = ["Kuba", "Kacper", "Szymon", "Filip", "Wiktor", "Bartek", "Mateusz", "Oskar", "Dawid", "Igor", "Maciek", "Patryk"];
 const PRIESTS = ["Andrzej", "Marek", "Krzysztof", "Tadeusz", "Zbigniew", "Piotr", "Jan", "Kazimierz", "Ryszard", "Jerzy"];
@@ -149,9 +142,9 @@ const AVATAR_IDS = Object.fromEntries(Object.entries(AVATARS)
 
 function randomAvatar(group) {
   // A group picture is never a single person's face.
-  const people = ["person", "phoneCall", "historical", "footballer"];
+  const people = ["person", "phoneCall", "historical", "footballer"], apart = ["phoneCall", "church", "sruba"];
   if (!group && chance(0.06)) return "phoneCall/0";
-  const categories = Object.keys(AVATARS).filter(name => name !== "phoneCall" && name !== "church" && (!group || !people.includes(name)));
+  const categories = Object.keys(AVATARS).filter(name => !apart.includes(name) && (!group || !people.includes(name)));
   return pick(AVATAR_IDS[pick(categories)]);
 }
 
@@ -174,7 +167,7 @@ function randomEvents() {
     chat: {
       groupRoll: Math.random() * 100,
       frenchRoll: Math.random() * 100,
-      avatar: randomAvatar(false),
+      avatar: chance(0.07) ? SRUBA : randomAvatar(false),
       groupAvatar: randomAvatar(true),
       altar: { roll: Math.random() * 100, boy: pick(ALTAR_BOYS), priest: pick(PRIESTS), second: chance(0.5), avatar: pick(AVATAR_IDS.church) },
       left: chance(0.25),
@@ -190,7 +183,7 @@ function randomEvents() {
     shadePull: Math.random(), // how far down the finger is
     shadeRotates: chance(0.5),
     callRoll: Math.random() * 100,
-    caller: pick(CALLERS),
+    caller: randomCaller(),
     rcbRoll: Math.random() * 100,
     rcbPick: Math.random(),
     lowRoll: Math.random() * 100,
@@ -202,12 +195,14 @@ function randomEvents() {
     keyboardCapital: chance(0.6), // an empty field starts with a capital letter
     keyboardWords: { capital: sample(FIRST_WORDS, 3), small: sample(NEXT_WORDS, 3) },
     limitRoll: Math.random(), // which of them stay when there are too many
-    others: sample(GROUP_NAMES, 2), // more people in a group without a name
+    others: [randomMember().name, randomMember().name], // more people in a group without a name
     scribble: { roll: Math.random() * 100, rainbowRoll: Math.random() * 100, penRoll: Math.random(), seed: int(1, 2 ** 31) },
     pickUpRoll: Math.random(),
     flowerRoll: Math.random() * 100,
     scroll: Math.random(), // how far a long operator name has scrolled
-    writer: pick(GROUP_NAMES),
+    writer: randomMember(), // in a group
+    sender: randomSender(), // alone
+    srubaName: pick(SRUBA_NAMES),
     emojiRoll: Math.random(), // below 0.45: the message ends with an emoji
     emojiPick: Math.random(),
     facebookRoll: Math.random() * 100,
@@ -251,6 +246,9 @@ function randomPicture() {
   };
 }
 
+// The picture of Śruba always has his name.
+const whoWrites = (step, { group, avatar }) => group ? step.writer : avatar === SRUBA ? { name: step.srubaName, sex: "m" } : step.sender;
+
 // altar: the screenshot where the "ministranci" group starts. With more than one screenshot
 // the boy's message is on that one and the priest's on the next.
 function describe(profile, steps, settings, altar = -1) {
@@ -284,8 +282,9 @@ function describe(profile, steps, settings, altar = -1) {
           unread: 1,
         };
       }
-      message = talkText(step.talk, time, chat.group, chat.avatar, step.writer);
-      if (chat.group) message = `${step.writer}: ${message}`;
+      const said = talkText(step.talk, time, chat, whoWrites(step, chat));
+      chat = { ...chat, mood: said.mood };
+      message = chat.group ? `${step.writer.name}: ${said.text}` : said.text;
       const ending = step.emojiRoll < 0.45 && lastEmoji(EMOJI_ENDINGS, phone.emoji, step.emojiPick);
       if (chat.avatar === "phoneCall/0" && step.pickUpRoll < 0.9) message = "odbierz";
       else if (ending) message += ` ${ending}`;
@@ -319,8 +318,8 @@ function describe(profile, steps, settings, altar = -1) {
       const ministranci = avatar.startsWith("church/");
       banner = {
         avatar,
-        name: ministranci ? "ministranci" : group ? [step.writer, ...step.others.filter(name => name !== step.writer)].join(", ") : step.writer,
-        message: manual.banner || (isNew ? shown.message : talkText(step.talk, time, false, avatar, step.writer)),
+        name: ministranci ? "ministranci" : group ? [step.writer.name, ...step.others.filter(name => name !== step.writer.name)].join(", ") : whoWrites(step, { avatar }).name,
+        message: manual.banner || (isNew ? shown.message : talkText(step.talk, time, { avatar }, whoWrites(step, { avatar })).text),
       };
       shown = null;
     }
@@ -329,7 +328,7 @@ function describe(profile, steps, settings, altar = -1) {
     if (volume !== null) volume = Math.round(volume * notches) / notches;
     // This photo viewer looked like this from the start of reactions until about 2019.
     const post = date >= FACEBOOK_FROM && date < FACEBOOK_TO
-      && (manual.opened ? manual.opened === "facebook" : step.facebookRoll < settings.facebookChance) && step.facebook;
+      && (manual.opened ? manual.opened === "facebook" : appsWanted(step).find(name => frameFits(name, date)) === "facebook") && step.facebook;
     const [before, caption] = post ? post.caption : [];
     const first = post && lastEmoji([before.trim()], phone.emoji, 0);
     return {
@@ -347,7 +346,7 @@ function describe(profile, steps, settings, altar = -1) {
       signal: manual.signal ?? clamp(profile.signal + step.signalShift, 1, 4),
       wifi: manual.wifi ?? (wifiOn ? clamp(profile.wifi + step.wifiShift, 1, 4) : 0),
       activity: step.activity,
-      ...(phone.stayHome && profile.stayHomeRoll < settings.stayHomeChance
+      ...(phone.stayHome && date < STAY_HOME_TO && profile.stayHomeRoll < settings.stayHomeChance
         ? { carrier: `${profile.stayHomeCarrier} #ZostanWDomu` } : {}),
       ...(manual.carrier ? { carrier: manual.carrier } : {}),
       scroll: step.scroll,
@@ -1194,8 +1193,12 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, slideChance: 20, shadeChance: 5, jbzdChance: 10, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, storyChance: 5, whatsappChance: 8, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, slideChance: 20, shadeChance: 5, jbzdChance: 5, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 10, messengerChance: 5, snapchatChance: 5, instagramChance: 5, storyChance: 5, whatsappChance: 5, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 5, googleChance: 5, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
+// The app sliders used to give much less than they said, so what was still at its old default goes to the new one.
+const OLD_DEFAULTS = { jbzdChance: 10, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, whatsappChance: 8, webChance: 15, googleChance: 10 };
+if (settings.version !== 2) for (const [id, old] of Object.entries(OLD_DEFAULTS)) if (settings[id] === old) settings[id] = DEFAULTS[id];
+settings.version = 2;
 settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
 if (!settings.eras.length) settings.eras = DEFAULTS.eras;
 let phones = [];          // { profile, shots, section, ... } in page order
@@ -1255,11 +1258,71 @@ function free() {
   }
 }
 
+// ---------- what the sliders ask for ----------
+
+// Everything on the sliders that only some phones or years have, and where it fits.
+const FITS = {
+  crop: (phone, time) => canCrop(phone, time), shade: phone => Boolean(SHADES[phone]), call: phone => CALL_PHONES.includes(phone),
+  rcb: (phone, time) => hasAlerts(phone, new Date(time)), low: phone => Boolean(LOW_BATTERY[phone]), lastShot: phone => Boolean(LAST_SHOT[phone]),
+  keyboard: phone => hasKeyboard(phone), tint: (phone, time) => TINT_PHONES.includes(phone) && isNight(new Date(time)), banner: phone => hasBanners(phone),
+};
+// What this screenshot should have by its dice, as tests of a phone and a moment. only: just what this slider asks for.
+function wishesOf(step, only) {
+  const wishes = [], [app] = appsWanted(step), { manual = {} } = step;
+  if (app && !manual.opened && (!only || only === `${app}Chance`)) wishes.push((phone, time) => frameFits(app, time));
+  for (const [id, fits] of Object.entries(FITS)) {
+    if (only && only !== `${id}Chance` || manual[id] !== undefined || id === "banner" && !settings.messages) continue;
+    if (step[`${id}Roll`] < settings[`${id}Chance`]) wishes.push(fits);
+  }
+  return wishes;
+}
+// How many of the wishes come true on this phone from this moment on.
+function granted(phone, start, steps, wishes) {
+  let time = start, n = 0;
+  steps.forEach((step, i) => {
+    time += step.gap * 60000;
+    const moment = step.manual?.time || time + step.second * 1000;
+    for (const fits of wishes[i]) if (fits(phone, moment)) n++;
+  });
+  return n;
+}
+// A random phone and moment on which as much of it as possible is real. Without this a slider at 10% gave far less
+// for anything that few phones or years had.
+function profileFor(steps, { id, avoid, only } = {}) {
+  const wishes = steps.map(step => wishesOf(step, only)), all = wishes.flat().length;
+  let best = null;
+  for (let i = 0; i < 200; i++) {
+    const phone = id || randomPhone(settings.eras, avoid), start = randomStart(phone), n = all && granted(phone, start.time, steps, wishes);
+    if (!best || n > best.n) best = { phone, start, n };
+    if (best.n === all) break;
+  }
+  // A phone that shares its internet over USB charges, so it never warns about its battery.
+  const low = LOW_BATTERY[best.phone] && steps.some(step => step.lowRoll < settings.lowChance);
+  let profile;
+  do profile = randomProfile(settings.eras, best.phone, best.start); while (low && profile.tethered);
+  return profile;
+}
+// After a slider moved: phones that can't show what it now asks for become others that can, unless somebody chose them.
+function refit(slider) {
+  const poor = phones.map(phone => {
+    const steps = phone.shots.map(shot => shot.step), wishes = steps.map(step => wishesOf(step, slider)), { profile } = phone;
+    if (!wishes.flat().length || steps.some(step => step.manual?.time)) return null;
+    const n = granted(profile.phone, profile.start.time, steps, wishes);
+    if (n === wishes.flat().length) return null;
+    const next = profileFor(steps, { only: slider, id: profile.chosen ? profile.phone : undefined });
+    return granted(next.phone, next.start.time, steps, wishes) > n && { phone, profile: profile.chosen ? { ...profile, start: next.start } : next };
+  }).filter(Boolean);
+  if (!poor.length) return;
+  remember();
+  for (const { phone, profile } of poor) phone.profile = profile;
+  update();
+}
+
 // ---------- actions ----------
 
 function newPhone(shots, avoid) {
   for (const shot of shots) shot.step = randomStep();
-  return { profile: randomProfile(settings.eras, randomPhone(settings.eras, avoid)), shots, ...phoneElements() };
+  return { profile: profileFor(shots.map(shot => shot.step), { avoid }), shots, ...phoneElements() };
 }
 
 // Puts these shots together on one new phone, where the first of them was.
@@ -1279,15 +1342,15 @@ function moveToNewPhone(shots) {
 function randomise(list) {
   remember();
   for (const phone of list) {
-    phone.profile = randomProfile(settings.eras, randomPhone(settings.eras, phone.profile.phone));
     for (const shot of phone.shots) shot.step = randomStep();
+    phone.profile = profileFor(phone.shots.map(shot => shot.step), { avoid: phone.profile.phone });
   }
   update();
 }
 
 function chooseModel(phone, model) {
   remember();
-  phone.profile = randomProfile(settings.eras, model);
+  phone.profile = { ...profileFor(phone.shots.map(shot => shot.step), { id: model }), chosen: true };
   update();
 }
 
@@ -1307,7 +1370,6 @@ function reroll(shot) {
   remember();
   const phone = phoneOf(shot), { shots } = phone;
   const next = shots[shots.indexOf(shot) + 1];
-  if (shots.length === 1) phone.profile = { ...phone.profile, start: randomStart(phone.profile.phone) };
   if (next) {
     const total = shot.step.gap + next.step.gap;
     const options = Array.from({ length: total - 1 }, (_, i) => i + 1);
@@ -1316,6 +1378,7 @@ function reroll(shot) {
     next.step = { ...next.step, gap: total - shot.step.gap };
   } else {
     shot.step = randomStep();
+    if (shots.length === 1) phone.profile = { ...phone.profile, start: profileFor([shot.step], { id: phone.profile.phone }).start };
   }
   update();
 }
@@ -1507,7 +1570,7 @@ function insideOf(step, { phone, time }) {
 // ---------- cropped badly ----------
 
 // Phones that could crop a screenshot themselves: Samsung since the S7, Huawei, Xiaomi, and Android 9 on the Pixels.
-const CROP_PHONES = ["galaxyS6", "galaxyS8", "oneui", "galaxyS24", "redmi", "huawei", "huaweiDual", "p40lite", "pixel2", "pixel3", "pixel6", "pixel8"];
+const CROP_PHONES = ["galaxyS6", "galaxyS8", "oneui", "galaxyS24", "redmi", "huawei", "huaweiDual", "p40lite", "pixel3", "pixel6", "pixel8"];
 const canCrop = (phone, time) => CROP_PHONES.includes(phone) && time >= new Date(phone.startsWith("pixel") ? "2018-08-06" : "2017-01-01");
 
 // How much is cut off, in dp. A bad crop leaves part of the status bar or the buttons, or takes some of the picture.
@@ -1922,7 +1985,7 @@ $("eras").append(...ERAS.map(([id, label]) => {
     // Phones from an era that was just switched off become new phones.
     remember();
     for (const phone of phones) {
-      if (!settings.eras.includes(PHONES[phone.profile.phone].era)) phone.profile = randomProfile(settings.eras);
+      if (!settings.eras.includes(PHONES[phone.profile.phone].era)) phone.profile = profileFor(phone.shots.map(shot => shot.step));
     }
     update();
   };
@@ -1944,7 +2007,10 @@ for (const id of ["layout", "theme", "trips", "messages", ...CHANCES]) {
     showSettings();
     updateSoon();
   };
-  input.onchange = writeSettings;
+  input.onchange = () => {
+    writeSettings();
+    if (CHANCES.includes(id)) refit(id);
+  };
 }
 
 $("files").onchange = e => {
@@ -2077,6 +2143,35 @@ function setManual(field, value) {
   viewing.step = { ...viewing.step, manual: { ...manualOf(viewing), [field]: value } };
   updateSoon();
 }
+// An app from another time: the date moves to a day when it looked like that, if possible one of this phone's own.
+function openIn(id) {
+  const { view } = viewing, manual = { ...manualOf(viewing), opened: id };
+  remember();
+  typing = null;
+  if (id !== "gallery" && !frameFits(id, view.time)) {
+    const day = 864e5, at = text => new Date(`${text}T12:00`).getTime(), { from, to } = PHONES[view.phone];
+    const spans = FRAMES[id].when.map(([a, b]) => [at(a), at(b) - day]), own = spans.map(([a, b]) => [Math.max(a, at(from)), Math.min(b, at(to))]).filter(([a, b]) => a <= b);
+    const far = ([a, b]) => Math.abs(clamp(view.time, a, b) - view.time), [span] = (own.length ? own : spans).sort((a, b) => far(a) - far(b));
+    const date = new Date(int(...span)), old = new Date(view.time);
+    date.setHours(old.getHours(), old.getMinutes(), 0, 0);
+    manual.time = date.getTime();
+  }
+  viewing.step = { ...viewing.step, manual };
+  updateSoon();
+}
+// "2016–2020", for apps that don't fit the date.
+const yearsOf = id => {
+  const { when } = FRAMES[id], first = when[0][0].slice(0, 4), last = Math.min(new Date(new Date(when[when.length - 1][1]) - 864e5).getFullYear(), new Date().getFullYear());
+  return first === String(last) ? first : `${first}–${last}`;
+};
+// A field that doesn't work here stays, greyed out, and says why.
+function allow(id, works, why) {
+  const label = $(id).closest("label"), note = label.querySelector("small") || label.appendChild(document.createElement("small"));
+  $(id).disabled = !works;
+  label.classList.toggle("off", !works);
+  note.textContent = works ? "" : why;
+}
+const onlyOn = ids => ids.length > 3 ? "Not on this phone: its real look wasn't found" : `Only on ${ids.map(id => PHONES[id].name).join(" and ")}`;
 const localTime = time => {
   const d = new Date(time);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -2102,31 +2197,31 @@ function showEdit() {
   $("editCharging").checked = view.charging;
   set("editSignal", view.signal);
   set("editWifi", view.wifi);
-  $("editCarrier").closest("label").hidden = !PHONES[view.phone].carrier;
+  allow("editCarrier", Boolean(PHONES[view.phone].carrier || view.carrier), "This phone doesn't show it");
   set("editCarrier", view.carrier || "");
   set("editMessage", view.chat?.message || "");
-  $("editMessage").closest("label").hidden = PHONES[view.phone].chat === false;
-  $("editBanner").closest("label").hidden = !hasBanners(view.phone);
+  allow("editMessage", PHONES[view.phone].chat !== false, "Not on this phone: Messenger had no chat heads yet");
+  allow("editBanner", hasBanners(view.phone), "From Android 5");
   set("editBanner", view.banner?.message || "");
-  $("editSlide").closest("label").hidden = !hasNotice(view);
+  allow("editSlide", hasNotice(view), "Needs a pop-up, call or alert first");
   $("editSlide").value = view.slide == null ? "no" : "yes";
-  $("editShade").closest("label").hidden = !SHADES[view.phone];
+  allow("editShade", Boolean(SHADES[view.phone]), onlyOn(Object.keys(SHADES)));
   $("editShade").value = view.shade == null ? "no" : "yes";
   set("editVolume", view.volume === null ? "none" : Math.round(view.volume * 4) * 25);
-  $("editCall").closest("label").hidden = !CALL_PHONES.includes(view.phone);
+  allow("editCall", CALL_PHONES.includes(view.phone), hasBanners(view.phone) ? onlyOn(CALL_PHONES) : "From Android 5: before that a call covered the screen");
   set("editCall", view.call == null ? "" : callerName(view.phone, view.call));
-  $("editRcb").closest("label").hidden = !hasAlerts(view.phone, new Date(view.time));
+  allow("editRcb", hasAlerts(view.phone, new Date(view.time)), RCB_PHONES.includes(view.phone) ? "From 12 December 2018" : "Not on this phone");
   set("editRcb", view.rcb || "");
   $("alerts").replaceChildren(...[0, 0.3, 0.6, 0.9].map(roll => new Option("", rcbText(new Date(view.time), roll))));
-  $("editLow").closest("label").hidden = !LOW_BATTERY[view.phone];
+  allow("editLow", Boolean(LOW_BATTERY[view.phone]), onlyOn(Object.keys(LOW_BATTERY)));
   $("editLow").value = view.low ? "yes" : "no";
   set("editToast", view.toast || "");
-  $("editLastShot").closest("label").hidden = !LAST_SHOT[view.phone];
-  $("editTint").closest("label").hidden = !TINT_PHONES.includes(view.phone);
+  allow("editLastShot", Boolean(LAST_SHOT[view.phone]), "This phone hides it, or its real look wasn't found");
+  allow("editTint", TINT_PHONES.includes(view.phone), "Newer phones leave it out of screenshots");
   $("editTint").value = view.tint ? "yes" : "no";
-  $("editKeyboard").closest("label").hidden = !hasKeyboard(view.phone);
+  allow("editKeyboard", hasKeyboard(view.phone), "Not on this phone: its real look wasn't found");
   $("editKeyboard").value = view.keyboard ? "yes" : "no";
-  $("editCrop").closest("label").hidden = !canCrop(view.phone, view.time);
+  allow("editCrop", canCrop(view.phone, view.time), CROP_PHONES.includes(view.phone) ? "This phone couldn't crop yet on that date" : "This phone couldn't crop screenshots");
   $("editCrop").value = view.crop ? "yes" : "no";
   $("editInside").value = view.inside ? "yes" : "no";
   $("editLastShot").value = view.lastShot ? "yes" : "no";
@@ -2134,11 +2229,11 @@ function showEdit() {
   $("editScribble").replaceChildren(new Option(canScribble(view) ? "None" : "Nothing to hide here", "none"),
     ...canScribble(view) ? scribblesFor(view.phone, view.time).map(id => new Option(SCRIBBLES[id], id)) : []);
   $("editScribble").value = canScribble(view) && view.scribble?.kind || "none";
-  // Only the apps whose design from that date is known.
+  // Every app; one from another time says when that was, and choosing it moves the date.
   $("editOpened").replaceChildren(new Option("Gallery", "gallery"), ...Object.entries(FRAMES)
-    .filter(([id]) => frameFits(id, view.time)).map(([id, { name }]) => new Option(name, id)));
+    .map(([id, { name }]) => new Option(frameFits(id, view.time) ? name : `${name} (${yearsOf(id)})`, id)));
   $("editOpened").value = view.facebook ? "facebook" : view.frame?.id || "gallery";
-  $("editUrl").closest("label").hidden = !["web", "link"].includes(view.frame?.id);
+  allow("editUrl", ["web", "link"].includes(view.frame?.id), "For Chrome and links in Messenger");
   set("editUrl", view.frame?.url || "");
   set("editMark", view.marks[0] || "none");
   $("route").replaceChildren(...view.passes.map((pass, i) => {
@@ -2185,7 +2280,7 @@ $("editCrop").onchange = e => setManual("crop", e.target.value);
 $("editInside").onchange = e => setManual("inside", e.target.value);
 $("editKeyboard").onchange = e => setManual("keyboard", e.target.value);
 $("editLastShot").onchange = e => setManual("lastShot", e.target.value);
-$("editOpened").onchange = e => setManual("opened", e.target.value);
+$("editOpened").onchange = e => openIn(e.target.value);
 $("editUrl").oninput = e => setManual("url", e.target.value.trim());
 $("editScribble").onchange = e => setManual("scribble", e.target.value);
 $("editMark").onchange = e => setManual("mark", e.target.value);

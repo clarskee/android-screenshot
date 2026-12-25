@@ -127,6 +127,10 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 48px; }
 #edit label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
 #edit label > :is(input:not([type=checkbox]), select) { width: 210px; min-width: 0; min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background-color: #fff; color: inherit; font: inherit; }
 #edit select { padding-right: 32px; }
+#edit label.off { flex-wrap: wrap; align-content: center; gap: 0 12px; padding: 4px 0; color: var(--soft); }
+#edit label.off > :is(input, select) { opacity: .45; }
+#edit label small { flex-basis: 100%; }
+#edit label small:empty { display: none; }
 #edit input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 #edit :focus-visible { outline-color: var(--accent); }
 #viewer #edit button:hover:enabled { background: rgb(0 0 0 / .07); }

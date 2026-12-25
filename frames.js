@@ -41,7 +41,6 @@ const SOURCES = [
   ["jbzd.com.pl", "JBZD.com.pl"], ["kwejk.pl", "KWEJK.pl"], ["demotywatory.pl", "Demotywatory.pl"], ["www.wiocha.pl", "Wiocha.pl"],
   ["joemonster.org", "Joe Monster"], ["www.wykop.pl", "Wykop.pl"], ["besty.pl", "Besty.pl"], ["memy.pl", "Memy.pl"], ["komixxy.pl", "Komixxy.pl"], ["chamsko.pl", "Chamsko.pl"], ["paczaizm.pl", "Paczaizm.pl"], ["www.pinterest.com", "Pinterest"],
 ];
-const FRIENDS = ["Kasia Nowak", "Michał Wiśniewski", "Ola Wójcik", "Kuba Kamiński", "Patryk Zieliński", "Natalia Mazur", "Bartek Krawczyk", "Zuza Dudek", "Damian Pawlak", "Wiktoria Król"];
 
 function randomFrame() {
   return {
@@ -53,7 +52,8 @@ function randomFrame() {
     size: [pick([600, 640, 720, 800, 960, 1080, 1200]), 0],
     tabs: int(1, 42),
     source: pick(SOURCES),
-    friend: pick(FRIENDS),
+    friend: randomPerson().full,
+    sruba: chance(0.08) ? pick(SRUBA_NAMES) : null,
     avatar: randomAvatar(false),
     photo: int(1, 40), more: int(0, 160),
     ago: int(1, 600),
@@ -64,20 +64,29 @@ function randomFrame() {
   };
 }
 
+// The apps this picture could be open in by the sliders, the luckiest first. One at 100% goes before all others.
+function appsWanted(step) {
+  const luck = {};
+  for (const [name, roll] of [["facebook", step.facebookRoll], ...Object.entries(step.frame.rolls)]) {
+    const most = settings[`${name}Chance`];
+    if (roll < most) luck[name] = most === 100 ? roll / 100 - 1 : roll / most;
+  }
+  return Object.keys(luck).sort((a, b) => luck[a] - luck[b]);
+}
+
 // Which app this picture is open in, or null for the gallery.
 function frameFor(step, time, manual, marks) {
-  const { frame } = step, date = new Date(time);
+  const { sruba } = step.frame, date = new Date(time);
+  let { frame } = step;
   let id = manual.opened;
   if (id === "gallery") return null;
-  if (!id) {
-    const hits = Object.keys(frame.rolls).filter(name => frame.rolls[name] < settings[`${name}Chance`])
-      .map(name => name === "web" && frame.inMessenger && frameFits("link", time) ? "link" : name).filter(name => frameFits(name, time));
-    if (!hits.length) return null;
-    const luck = name => frame.rolls[name === "link" ? "web" : name] / settings[`${name === "link" ? "web" : name}Chance`];
-    id = hits.sort((a, b) => luck(a) - luck(b))[0];
-  }
+  if (!id) id = appsWanted(step).find(name => frameFits(name, time));
+  if (!id) return null;
+  if (id === "web" && !manual.opened && frame.inMessenger && frameFits("link", time)) id = "link";
   if (id === "facebook" || !frameFits(id, time)) return null;
   if (id === "jbzd") return { id, url: jbzdUrl(frame.page), page: frame.page, tabs: frame.tabs, bar: null, pictures: frame.page.comments.map(said => said.face).filter(Boolean) };
+  // Only where the name stands beside the picture.
+  if (sruba && ["messenger", "whatsapp", "snapchat"].includes(id)) frame = { ...frame, avatar: SRUBA, friend: sruba };
   // A picture with a site's watermark is on that site.
   const site = marks.length ? marks[0].replace("Old", "") : "", from = SOURCES.find(([host]) => site && host.includes(site));
   const here = HOSTS.map((entry, i) => i).filter(i => site && frame.urls[i].includes(site) && between(time, [HOSTS[i][0]]));

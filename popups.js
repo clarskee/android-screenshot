@@ -545,7 +545,7 @@ function drawBanner(ctx, view, top, note = null) {
     ctx.lineWidth = 1;
     ctx.strokeStyle = "rgba(0,0,0,.1)";
     ctx.stroke(pen.box(8, 8, wide - 16, h, 11.64, night ? "rgba(23,24,26,.95)" : "rgba(255,255,255,.96)", 10));
-    pen.middle(note ? note.icon : POPUPS.orca, 8 + 60.36 / 2, 8 + h / 2, null, 36);
+    pen.middle(note ? note.icon : view.time < new Date(2020, 9, 13) ? POPUPS.orca : EXTRAS.orca21, 8 + 60.36 / 2, 8 + h / 2, null, 36);
     const right = wide - 8 - 13.45, x = 8 + 60.36;
     const time = pen.text("teraz", right, 8 + 12.73 + 3, 10.9, night ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.25)", { align: "right" });
     pen.text(name, x, 8 + 12.73, 13.82, night ? "#d6d6d6" : "#171717", { weight: 500, room: right - x - time - 8 });

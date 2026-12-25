@@ -27,6 +27,7 @@ function randomJbzd() {
   for (const at of [3, 1]) if (chance(0.5)) {
     comments.splice(at, 0, { text: pick(JBZD_ANSWERS), nick: nicks[8 + at], ago: int(1, comments[at - 1].ago), score: int(-3, 25), face: chance(0.5) ? randomAvatar(false) : null, premium: false, sub: true });
   }
+  if (chance(0.15)) Object.assign(pick(comments), { nick: "sruba", face: SRUBA });
   return { title: pick(JBZD_TITLES), tags: sample(JBZD_TAGS, int(2, 4)), age, votes: int(90, 2600), more: int(0, 40), id: int(2010000, 2380000), comments, scroll: Math.random() };
 }
 const jbzdUrl = page => `https://m.jbzd.com.pl/obr/${page.id}/${page.title.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f?]/g, "").replace(/ /g, "-")}`;
