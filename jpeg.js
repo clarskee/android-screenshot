@@ -170,7 +170,7 @@ async function encodeJpeg(canvas, [luma, chroma]) {
   const job = { rgba: data, width, height, luma, chroma };
   let file;
   try {
-    const i = jobs++ % Math.min(3, navigator.hardwareConcurrency || 2);
+    const i = jobs++ % (ios ? 1 : Math.min(3, navigator.hardwareConcurrency || 2));
     if (!encoders[i] || encoders[i].worker.broken) encoders[i] = startEncoder();
     const { worker, waiting } = encoders[i];
     file = await new Promise((resolve, reject) => {

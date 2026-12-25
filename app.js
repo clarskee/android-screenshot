@@ -1475,7 +1475,7 @@ async function rerun(shots) {
 let busy = false, runs = 0;
 
 // Runs jobs a few at a time.
-async function inParallel(jobs, width = touch ? 2 : 4) {
+async function inParallel(jobs, width = ios ? 1 : touch ? 2 : 4) {
   const left = [...jobs];
   await Promise.all(Array.from({ length: width }, async () => {
     while (left.length) await left.shift()();
@@ -1485,6 +1485,7 @@ async function inParallel(jobs, width = touch ? 2 : 4) {
 // Photos are only ever drawn 1080 wide, so shrink them once instead of on every change.
 async function openPhoto(file) {
   try {
+    if (ios) return await openLightly(file);
     let photo = await createImageBitmap(file, { imageOrientation: "from-image" });
     if (photo.width > OUT_W) {
       const full = photo, size = { resizeWidth: OUT_W, resizeHeight: Math.max(1, Math.round(full.height * OUT_W / full.width)) };
@@ -1507,6 +1508,54 @@ async function openPhoto(file) {
   }
 }
 
+// An iPhone photo can have 48 million pixels. createImageBitmap unpacks all of them, and Safari closes pages that use
+// that much memory; drawn from an <img> it can read the photo at a smaller size.
+async function openLightly(file) {
+  const url = URL.createObjectURL(file);
+  let image, canvas;
+  try {
+    image = await loadImage(url);
+    const w = image.naturalWidth, h = image.naturalHeight, scale = Math.min(1, OUT_W / w);
+    if (!w) throw new Error("No size");
+    let ctx;
+    [canvas, ctx] = newCanvas(Math.round(w * scale), Math.max(1, Math.round(h * scale)));
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const photo = await createImageBitmap(canvas);
+    return Object.assign(photo, { naturalWidth: photo.width, naturalHeight: photo.height });
+  } finally {
+    if (canvas) canvas.width = canvas.height = 0;
+    if (image) image.src = "data:,"; // lets go of the full photo now, not some time later
+    URL.revokeObjectURL(url);
+  }
+}
+
+// On iPhones and iPads one heavy job at a time: opening a photo or drawing a screenshot.
+let turnBefore = Promise.resolve();
+function inTurn(what, job) {
+  if (!ios) return job();
+  const mine = turnBefore.then(async () => {
+    note(what);
+    try { return await job(); } finally { note(null); }
+  });
+  turnBefore = mine.catch(() => {});
+  return mine;
+}
+
+// Safari doesn't say why it closed a page. This remembers what was going on, on this device only, to show after the reload.
+function note(what) {
+  try {
+    if (what) localStorage.setItem("doing", JSON.stringify({ what, at: Date.now() }));
+    else localStorage.removeItem("doing");
+  } catch { /* storage is off */ }
+}
+function afterCrash() {
+  let last;
+  try { last = JSON.parse(localStorage.getItem("doing")); } catch { /* storage is off */ }
+  note(null);
+  if (last && Date.now() - last.at < 120000) say(`Safari closed the page while ${last.what}. Try fewer photos at once. If it happens again, send a screenshot of this message.`);
+}
+addEventListener("pagehide", () => note(null)); // closed by hand
+
 // The screenshots appear at once and fill in as their photos open.
 async function addFiles(files) {
   if (!files.length) return;
@@ -1518,7 +1567,8 @@ async function addFiles(files) {
   update();
   await inParallel(added.map((shot, i) => async () => {
     try {
-      const photo = await openPhoto(files[i]);
+      const { name, size } = files[i], megabytes = (size / 1e6).toFixed(1);
+      const photo = await inTurn(`opening photo ${i + 1} of ${files.length} (${name.split(".").pop()}, ${megabytes} MB)`, () => openPhoto(files[i]));
       if (known.has(shot)) shot.photo = photo;
       else photo.close?.(); // removed meanwhile
     } catch {
@@ -1693,10 +1743,12 @@ async function make(shot) {
   await Promise.all([ready, shot.opening]);
   while (shot.photo && shot.made !== shot.wanted) {
     const { view, wanted } = shot;
-    await loadPictures(view);
-    const canvas = drawView(await photoFor(shot, view), view);
-    const blob = await toFile(canvas, view);
-    canvas.width = canvas.height = 0; // Safari holds on to canvas memory otherwise
+    const blob = await inTurn(`drawing ${PHONES[view.phone].name} (${view.frame?.id || (view.facebook ? "facebook" : "gallery")}, ${allShots().length} in all)`, async () => {
+      await loadPictures(view);
+      const canvas = drawView(await photoFor(shot, view), view), file = await toFile(canvas, view);
+      canvas.width = canvas.height = 0; // Safari holds on to canvas memory otherwise
+      return file;
+    });
     if (!blob) throw new Error("A photo is too tall for this browser. Use Full screen in Settings.");
     if (shot.wanted !== wanted) continue; // changed meanwhile
     const old = shot.url;
@@ -2153,6 +2205,7 @@ document.addEventListener("drop", e => {
 
 showSettings();
 ready = loadAssets();
+if (ios) afterCrash();
 ready.catch(() => say("The icons didn't load. Reload the page."));
 
 // ---------- editing one screenshot by hand ----------

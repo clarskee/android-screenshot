@@ -222,6 +222,7 @@ function drawNotice(ctx, view, paint) {
   }
   ctx.globalAlpha = alpha;
   ctx.drawImage(layer, 0, Math.round(move * k));
+  layer.width = layer.height = 0;
   ctx.restore();
   // Only what can be read is worth scribbling over.
   const [left, top, right, bottom] = box ? [box[0], box[1], box[0] + box[2], box[1] + box[3]].map(n => n * k) : [0, 0, OUT_W, Infinity];

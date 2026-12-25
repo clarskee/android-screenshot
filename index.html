@@ -169,6 +169,7 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
 </aside>
 
 <main>
+  <p id="status" role="status"></p>
   <div id="start">
     <div>
       <p class="lead">Turn photos into Android screenshots, from 2011 to today.</p>
@@ -177,7 +178,6 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
     </div>
     <img src="example.jpg" width="1080" height="2399" alt="Example: a mountain photo with a Samsung status bar, navigation buttons and a Messenger message">
   </div>
-  <p id="status" role="status"></p>
   <label id="wear" class="whenFull"><span>Sent around <strong id="tripsText"></strong></span><input id="trips" type="range" min="0" max="10" step="1"></label>
   <div id="arrange" class="whenFull">
     <span id="summary"></span>
