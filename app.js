@@ -1180,7 +1180,7 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, storyChance: 5, whatsappChance: 8, twitterChance: 5, youtubeChance: 5, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, storyChance: 5, whatsappChance: 8, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
 settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
 if (!settings.eras.length) settings.eras = DEFAULTS.eras;
@@ -1877,7 +1877,7 @@ function nudge(by) {
   moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
 }
 
-const CHANCES = ["cropChance", "insideChance", "scribbleChance", "rainbowChance", "bannerChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", ...NEW_FRAMES.map(id => `${id}Chance`), "webChance", "googleChance", "markChance"];
+const CHANCES = ["castChance", "cropChance", "insideChance", "scribbleChance", "rainbowChance", "bannerChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", ...NEW_FRAMES.map(id => `${id}Chance`), "webChance", "googleChance", "markChance"];
 
 const tripsText = n => n ? `${n} ${n === 1 ? "time" : "times"}` : "never, original file";
 
