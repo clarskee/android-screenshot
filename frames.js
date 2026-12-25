@@ -44,7 +44,7 @@ const FRIENDS = ["Kasia Nowak", "Michał Wiśniewski", "Ola Wójcik", "Kuba Kami
 
 function randomFrame() {
   return {
-    rolls: Object.fromEntries(["messenger", "web", "google"].map(id => [id, Math.random() * 100])),
+    rolls: Object.fromEntries(["messenger", "web", "google", ...NEW_FRAMES].map(id => [id, Math.random() * 100])),
     inMessenger: chance(0.5),
     urls: HOSTS.map(([, make]) => make("DATE")),
     hostRoll: Math.random(),
@@ -55,6 +55,8 @@ function randomFrame() {
     avatar: randomAvatar(false),
     photo: int(1, 40), more: int(0, 160),
     ago: int(1, 600),
+    short: letters(10),
+    app: randomApp(),
     related: sample(AVATAR_IDS[pick(["landscape", "landscape", "car", "motorcycle"])], 8),
   };
 }
@@ -77,7 +79,8 @@ function frameFor(step, time, manual, marks) {
   const here = HOSTS.map((entry, i) => i).filter(i => site && frame.urls[i].includes(site) && between(time, [HOSTS[i][0]]));
   const known = here.length ? here.map(i => [null, i]) : HOSTS.map(([span], i) => [span, i]).filter(([span]) => between(time, [span]));
   const url = manual.url || frame.urls[known[Math.floor(frame.hostRoll * known.length)][1]].replace("DATE", `${date.getFullYear()}/${pad(date.getMonth() + 1)}`);
-  const pictures = id === "messenger" ? [frame.avatar] : id === "google" ? frame.related : [];
+  const pictures = id === "messenger" ? [frame.avatar] : id === "google" ? frame.related : id === "youtube" ? [frame.avatar, ...frame.app.thumbs] : NEW_FRAMES.includes(id) ? [frame.avatar] : [];
+  if (NEW_FRAMES.includes(id)) return { id, bar: appBar(id, time, manual.phone), friend: frame.friend, avatar: frame.avatar, ago: frame.ago, short: frame.short, app: frame.app, pictures };
   return { id, url, tabs: frame.tabs, size: frame.size, source: from || frame.source, bar: id === "google" && time >= new Date("2020-01-01") ? "#202124" : null, friend: frame.friend, avatar: frame.avatar, photo: frame.photo, more: frame.more, ago: frame.ago, pictures };
 }
 
@@ -123,6 +126,7 @@ function drawFrame(ctx, view, photo, k, top, bottom) {
     return h / k;
   };
   const H = height / k;
+  if (NEW_FRAMES.includes(frame.id)) return drawApp(ctx, view, photo, { k, top, W, H, box, pill, write, art });
 
   if (frame.id === "messenger") {
     const old = view.time < NEW_MESSENGER, band = "rgba(0,0,0,.667)";

@@ -66,6 +66,10 @@
     <h3>The photo itself</h3>
     <label class="range">Watermark <span id="markChanceText"></span>
       <input id="markChance" type="range" min="0" max="100" step="5"></label>
+    <label class="range">Cropped badly <span id="cropChanceText"></span>
+      <input id="cropChance" type="range" min="0" max="100" step="5"><small>Phones that could crop, from 2017</small></label>
+    <label class="range">Screenshot of a screenshot <span id="insideChanceText"></span>
+      <input id="insideChance" type="range" min="0" max="100" step="5"><small>From another, older phone</small></label>
     <label class="range">Already crunchy <span id="crunchChanceText"></span>
       <input id="crunchChance" type="range" min="0" max="100" step="5"></label>
   </section>
@@ -93,6 +97,18 @@
       <input id="facebookChance" type="range" min="0" max="100" step="5"><small>Phones from 2016 to 2019</small></label>
     <label class="range">Messenger photo <span id="messengerChanceText"></span>
       <input id="messengerChance" type="range" min="0" max="100" step="5"><small>2013 to 2017</small></label>
+    <label class="range">Snapchat <span id="snapchatChanceText"></span>
+      <input id="snapchatChance" type="range" min="0" max="100" step="5"><small>2014 to January 2018, with the grey caption bar. It hid the status bar</small></label>
+    <label class="range">Instagram post <span id="instagramChanceText"></span>
+      <input id="instagramChance" type="range" min="0" max="100" step="5"><small>2014 to 2017</small></label>
+    <label class="range">Instagram story <span id="storyChanceText"></span>
+      <input id="storyChance" type="range" min="0" max="100" step="5"><small>August 2016 to 2017. It hid the status bar</small></label>
+    <label class="range">WhatsApp photo <span id="whatsappChanceText"></span>
+      <input id="whatsappChance" type="range" min="0" max="100" step="5"><small>2013 to 2022</small></label>
+    <label class="range">Old Twitter <span id="twitterChanceText"></span>
+      <input id="twitterChance" type="range" min="0" max="100" step="5"><small>2012 to 2013, 2016 to 2017</small></label>
+    <label class="range">YouTube, paused <span id="youtubeChanceText"></span>
+      <input id="youtubeChance" type="range" min="0" max="100" step="5"><small>End of 2014 to 2017</small></label>
     <label class="range">Link to the picture <span id="webChanceText"></span>
       <input id="webChance" type="range" min="0" max="100" step="5"><small>From 2015: Chrome, or inside Messenger</small></label>
     <label class="range">Google Images <span id="googleChanceText"></span>
@@ -187,6 +203,8 @@
     <label>Scribble <select id="editScribble"></select></label>
     <label>Open in <select id="editOpened"></select></label>
     <label>Address <input id="editUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <label>Cropped badly <select id="editCrop"><option value="no">No</option><option value="yes">Yes</option></select></label>
+    <label>Screenshot of a screenshot <select id="editInside"><option value="no">No</option><option value="yes">Yes</option></select></label>
     <label>Watermark <select id="editMark"><option value="none">None</option></select></label>
     <h3>Sent through</h3>
     <div id="route"></div>
@@ -215,6 +233,8 @@
 <script src="marks.js"></script>
 <script src="jpeg.js"></script>
 <script src="frames.js"></script>
+<script src="apps-assets.js"></script>
+<script src="apps.js"></script>
 <script src="messages.js"></script>
 <script src="popup-assets.js"></script>
 <script src="popups.js"></script>

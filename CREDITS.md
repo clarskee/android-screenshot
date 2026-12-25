@@ -175,6 +175,14 @@ The 2013 chat head pictures are from Facebook 3.1 for Android.
 - Links inside Messenger: the in-app browser of Messenger 80.
 - Google Images: measured from screenshots published by [OnlyGizmos](http://onlygizmos.com/google-finally-rolls-out-the-new-image-search-results-page-for-mobile/2015/08/) (2015) and [XDA](https://www.xda-developers.com/google-search-testing-redesigned-image-viewer-ui/) (2022), with Google's Material icons (Apache 2.0). The Polish wording there and in Messenger's photo count is translated, not taken from the apps.
 - Addresses follow the real sites' patterns, but the pictures they name are made up.
+- Snapchat 4.0 (2013) and 9.36 (2016), Instagram 6.11 (2014), 7.14 (2016) and 10.5 (2017), WhatsApp 2.9 (2013), 2.11 (2014), 2.17 (2017) and 2.21 (2021), Twitter 3.3 (2012) and 6.32 (2017), YouTube 10.18 (2015): layouts, sizes, colours and icons are from the Android apps themselves and belong to their owners. Snapchat and Instagram stories have no status bar because the apps took the whole screen.
+- Not confirmed for these apps: the exact day each design changed, the edges of Snapchat's round timer, the bar behind WhatsApp's buttons in 2013 and 2014, how WhatsApp words the date, some of the wording in Instagram, and small details of YouTube's time bar.
+- All names, captions, comments, titles and numbers in them are invented.
+
+## Cropping, and screenshots of screenshots
+
+- Only phones whose screenshots came with a crop tool get badly cropped pictures. How far off the crop is, is invented.
+- A screenshot of a screenshot is this tool's own output, opened again on another phone.
 
 ## Watermarks
 

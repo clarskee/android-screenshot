@@ -49,7 +49,7 @@ function seeded(seed) {
 // What is on the screenshot that somebody might want to hide: filled in while it is being drawn.
 let spots = [];
 const spot = (kind, x, y, w, h, round = false) => { spots.push({ kind, x, y, w, h, round }); };
-const canScribble = view => Boolean(view.chat || view.banner || view.facebook || view.frame?.id === "messenger");
+const canScribble = view => Boolean(view.chat || view.banner || view.facebook || ["messenger", "instagram", "story", "whatsapp"].includes(view.frame?.id) || view.frame?.id === "snapchat" && view.frame.app.bar || view.frame?.id === "twitter" && view.time < new Date("2014-01-01"));
 
 function penFor({ phone, time, chat }, kind, random) {
   const { wide = 360, tall, screen } = PHONES[phone], dp = OUT_W / wide;
