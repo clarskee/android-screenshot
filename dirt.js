@@ -38,16 +38,30 @@ function dirtyGlass(seed, bw, bh, foiled, holes, scans) {
     const { prints, smear, crumbs, dust } = scans;
     const finger = lay(prints, some(85, 110)), wipe = lay(smear, some(60, 95), { tiled: false, turn: some(-0.6, 0.6), x: some(25, 45), y: some(20, 60) }), speck = lay(crumbs, some(26, 38), { mix: true }), powder = lay(dust, some(55, 80));
     const patchA = luck() * 9, patchB = luck() * 9, patch = (x, y) => 0.5 + 0.28 * wave(x / Q * 0.021 + patchA + 0.35 * wave(y / Q * 0.017 + patchB)) + 0.22 * wave(y / Q * 0.03 - x / Q * 0.013 + patchB);
+    // Where people touch: the keyboard, the middle right for the thumb. Swipes wipe the prints into streaks.
+    const right = luck() < 0.8 ? 1 : 0, bump = (x, y, cx, cy, wx, wy) => Math.exp(-(((x - cx) / wx) ** 2) - ((y - cy) / wy) ** 2), touched = (x, y) => Math.min(1, bump(x, y, 0.5, 0.8, 0.6, 0.15) + bump(x, y, right ? 0.72 : 0.28, 0.5, 0.3, 0.25));
+    const rw = (gw + 1) >> 1, rh = (gh + 1) >> 1, rubbed = new Uint8Array(rw * rh), smear2 = lay(smear, some(30, 45));
+    for (let i = 0, all = Math.floor(some(3, 9)); i < all; i++) { // a thumb turns around the lower corner
+      const R = some(0.5, 0.95) * bw, px = right ? bw * some(0.95, 1.15) : bw * some(-0.15, 0.05), py = bh * some(0.72, 0.95), a0 = some(2.7, 3.5), a1 = a0 + some(0.5, 1.1), wide = some(4, 7.5), much = some(0.35, 1), lanes = luck() * 9;
+      for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
+        const X = (x * 2 / Q - px) * (right ? 1 : -1), Y = y * 2 / Q - py, off = Math.abs(Math.hypot(X, Y) - R);
+        if (off > wide) continue;
+        let a = Math.atan2(Y, X); if (a < 0) a += 6.283;
+        const v = 255 * much * smooth(wide, wide * 0.55, off) * smooth(a0, a0 + 0.12, a) * smooth(a1, a1 - 0.45, a) * (0.62 + 0.38 * wave((Math.hypot(X, Y) - R) * 0.9 + lanes + 0.2 * wave(a)));
+        if (v > rubbed[y * rw + x]) rubbed[y * rw + x] = v;
+      }
+    }
     for (let y = 0, n = 0; y < gh; y++) for (let x = 0; x < gw; x++, n += 4) {
-      const f = finger(x, y), p = speck(x, y);
-      grime[n] = 255 * Math.min(1, 1.2 * f * f + 0.1 * powder(x, y));
+      const f = finger(x, y) * (0.45 + 0.75 * touched(x / gw, y / gh)), p = speck(x, y), rub = rubbed[(y >> 1) * rw + (x >> 1)] / 255;
+      grime[n] = 255 * Math.min(1, 1.2 * f * f * (1 - 0.7 * rub) + 0.1 * powder(x, y) + rub * (0.1 + 0.42 * smear2(x, y)));
       grime[n + 1] = 255 * wipe(x, y);
       if (p > 0.45) grime[n + 2] = 255 * Math.min(1, (p - 0.45) * 2.2) * smooth(0.2, 0.75, patch(x, y));
     }
     if (foiled) {
       // An old film: not quite straight, with crumbs and hairs caught under it, air around the big ones, gunk along the edge and a corner coming off.
       const under = lay(crumbs, some(11, 16), { mix: true }), hw = bw / 2 - some(1.2, 2.4), hh = bh / 2 - some(1.5, 4), sx = some(-0.9, 0.9), sy = some(-1.2, 1.2), skew = some(-0.012, 0.012), wob = luck() * 6, r = some(2, 5);
-      const cornerAt = Math.floor(luck() * 4), lift = [cornerAt & 1 ? 1 : -1, cornerAt & 2 ? 1 : -1], lifted = some(14, 34), torn = luck() < 0.45 ? some(5, 17) : 0, tear = [-lift[0], luck() < 0.5 ? lift[1] : -lift[1]], filth = 1;
+      const cornerAt = Math.floor(luck() * 4), lift = [cornerAt & 1 ? 1 : -1, cornerAt & 2 ? 1 : -1], lifted = some(14, 34), torn = luck() < 0.45 ? some(5, 17) : 0, tear = [-lift[0], luck() < 0.5 ? lift[1] : -lift[1]], filth = 1, back = luck() < 0.45 ? some(9, 21) : 0; // how much of the corner is folded over
+      const creases = Array.from({ length: Math.floor(some(1, 4)) }, (_, i) => { const at = i === 0; return [at ? lift[0] * bw * some(0.15, 0.45) : some(-0.4, 0.4) * bw, at ? lift[1] * bh * some(0.25, 0.45) : some(-0.45, 0.45) * bh, Math.atan2(lift[1] * bh, lift[0] * bw) + 1.57 + some(-0.5, 0.5), some(5, 17), some(-0.025, 0.025)]; });
       // Air: round bubbles, each held open by a bit of dust in its middle, and tunnels that crept in from the edge.
       const pockets = new Uint8Array(gw * gh), specks = new Uint8Array(gw * gh);
       const blot = (cx, cy, r, much) => { // dust: a small uneven spot
@@ -94,6 +108,11 @@ function dirtyGlass(seed, bw, bh, foiled, holes, scans) {
         const X = x / Q - bw / 2 - sx, Y = y / Q - bh / 2 - sy, px = X + Y * skew, py = Y - X * skew;
         let d = cornered(px, py, hw, hh, r); // below 0 on the film
         if (torn) { const t = (px * tear[0] - hw) * 0.8 + (py * tear[1] - hh) * 0.6 + torn + 1.1 * wave(px * 0.045 + wob) + 0.5 * wave(py * 0.13 + wob * 2) + 0.25 * wave((px + py) * 0.4); if (t > -3) d = Math.max(d, t); }
+        let flap = 9, over = 0; // the folded part lies mirrored on the rest
+        if (back) {
+          over = (px * lift[0] - hw) * 0.75 + (py * lift[1] - hh) * 0.66 + back + 0.5 * wave((px * lift[0] - py * lift[1]) * 0.03 + wob);
+          if (over > 0) d = Math.max(d, over); else flap = cornered(px - 2 * over * 0.75 * lift[0], py - 2 * over * 0.66 * lift[1], hw, hh, r);
+        }
         for (const [hx, hy, w2, h2, r2] of holes) d = Math.max(d, -cornered(x / Q - bw / 2 - hx, y / Q - bh / 2 - hy, w2, h2, r2)); // cut out around the speaker and the button
         const pow = powder(x, y), crumb = smooth(0.35, 0.65, under(x, y)) * smooth(0.6, 0.85, patch(y, x));
         if (d < 0) {
@@ -101,9 +120,18 @@ function dirtyGlass(seed, bw, bh, foiled, holes, scans) {
           const rim = smooth(-2.2, -0.2, d) * (0.45 + 0.55 * wave((px + py) * 0.021 + wob)) * 0.55; // the edge doesn't stick well either
           const bubble = pockets[n] / 255;
           film[m + 3] = 255;
-          film[m] = 255 * Math.max(raised * (0.75 + 0.25 * smooth(0, lifted, off)), bubble, rim, 0.08);
+          film[m] = 255 * Math.max(raised * (0.22 + 0.78 * smooth(0, lifted, off) ** 1.4), bubble, rim, 0.08);
           const crease = Math.exp(-(((off - lifted * 0.55 - 0.8 * wave(py * 0.03 + wob)) / 0.9) ** 2)) + 0.6 * Math.exp(-(((off - 1) / 0.5) ** 2)); // where it is folded it shines
-          if (crease > 0.03) fold = Math.min(255, 255 * crease * (0.6 + 0.4 * wave((px * lift[0] - py * lift[1]) * 0.04 + wob)));
+          for (const [cx, cy, ca, long, bend] of creases) { // where it was bent it stays white
+            const u = (px - cx) * Math.cos(ca) + (py - cy) * Math.sin(ca), v = (py - cy) * Math.cos(ca) - (px - cx) * Math.sin(ca) - bend * u * u;
+            if (Math.abs(v) < 1 && Math.abs(u) < long) { const t = Math.exp(-((v / 0.13) ** 2)) * (1 - (u / long) ** 2) * (0.6 + 0.4 * wave(u * 0.31 + cx)); fold = Math.max(fold, 235 * t); film[m] = Math.max(film[m], 120 * Math.exp(-((v / 0.4) ** 2)) * (1 - (u / long) ** 2)); }
+          }
+          if (crease > 0.03) fold = Math.max(fold, 255 * Math.min(1, crease) * (0.6 + 0.4 * wave((px * lift[0] - py * lift[1]) * 0.04 + wob)));
+          if (flap < 0) { // two layers, round and shiny at the fold
+            const round = smooth(-3.2, 0, over);
+            film[m] = 255 * (0.62 + 0.38 * round);
+            fold = Math.max(fold * 0.5, 255 * Math.exp(-(((over + 0.9) / 0.45) ** 2)) * (0.7 + 0.3 * wave((px * lift[0] - py * lift[1]) * 0.05)), 215 * smooth(-0.35, -0.05, flap));
+          } else if (flap < 5) film[m + 3] = 255 - 120 * Math.exp(-flap / 1.3); // its shadow
           dirt = 255 * Math.min(1, Math.max(crumb * 0.9, specks[n] / 255, hairs[n] / 255, raised * smooth(0.42, 0.8, pow) * 0.75));
         }
         const gunk = d < 0 ? Math.exp(d / 0.55) : Math.exp(-d / 0.3);

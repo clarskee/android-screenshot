@@ -259,6 +259,6 @@ if ("serviceWorker" in navigator && isSecureContext && location.protocol.startsW
   navigator.serviceWorker.register("offline.js").then(() => navigator.serviceWorker.ready).then(({ active }) => {
     if (navigator.serviceWorker.controller) return;
     const files = [...document.querySelectorAll("script[src], link[href], img[src]")].map(node => node.src || node.href).filter(url => url.startsWith(location.origin));
-    active.postMessage(["./", ...Object.keys(SURFACE_NAMES).map(id => `surfaces/${id}.js`), ...[...SCANS, ...new Set(Object.values(FRONTS).flatMap(front => front.art ? `front-${front.art.name}` : []))].map(id => `glass/${id}.js`), ...new Set(files)]);
+    active.postMessage(["./", ...Object.keys(SURFACE_NAMES).map(id => `surfaces/${id}.js`), ...[...SCANS, "hand", ...new Set(Object.values(FRONTS).flatMap(front => front.art ? `front-${front.art.name}` : []))].map(id => `glass/${id}.js`), ...new Set(files)]);
   }).catch(() => {}); // works online only
 }

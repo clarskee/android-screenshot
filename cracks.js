@@ -131,8 +131,12 @@ function breakGlass(seed, W, H, amount, DOTS = 14) {
     tips.push(size > gw * gh * 0.45 ? [0, 0] : [spread(1) * loose, spread(1) * loose]);
   }
   for (let pass = 0; pass < 2; pass++) for (let n = 0; n < piece.length; n++) if (!piece[n]) piece[n] = piece[n - 1] || piece[n - gw] || piece[n + 1] || piece[n + gw] || 0;
-  for (let n = 0; n < piece.length; n++) { const [a, b] = tips[piece[n]]; pieces[n * 2] = 128 + 127 * a; pieces[n * 2 + 1] = 128 + 127 * b; }
-  return { map, w, h, pieces, pw: gw, ph: gh, count: cracks.length };
+  // Around the hardest hit small pieces have fallen out: those are marked 0, 0.
+  const size = new Float64Array(tips.length), sumX = new Float64Array(tips.length), sumY = new Float64Array(tips.length), gone = new Uint8Array(tips.length);
+  for (let n = 0; n < piece.length; n++) { const p = piece[n]; size[p]++; sumX[p] += n % gw; sumY[p] += n / gw | 0; }
+  for (let p = 1; p < tips.length; p++) if (size[p] < 6 * CELL * CELL) for (const { x, y, force } of hits) if (Math.hypot(sumX[p] / size[p] / CELL - x, sumY[p] / size[p] / CELL - y) < force * (1 + 5 * amount) && random() < 0.75 * amount) gone[p] = 1;
+  for (let n = 0; n < piece.length; n++) if (gone[piece[n]]) pieces[n * 2] = pieces[n * 2 + 1] = 0; else { const [a, b] = tips[piece[n]]; pieces[n * 2] = 128 + 127 * a; pieces[n * 2 + 1] = 128 + 127 * b; }
+  return { map, w, h, hit: [hits[0].x, hits[0].y], pieces, pw: gw, ph: gh, count: cracks.length };
 }
 
 // Scratches: thin, nearly straight and mostly short; a few long ones. The value says how early each shows up.

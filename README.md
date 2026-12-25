@@ -13,7 +13,7 @@ Turns any photo into a convincing "screenshotted on an Android" picture: status 
 - **Random clutter.** Messages, pop-ups, calls, volume panels, low battery warnings, keyboards, scribbles, watermarks. Every kind has its own chance slider.
 - **Inside apps.** Facebook, Messenger, WhatsApp, Instagram, Snapchat, Twitter, YouTube, Chrome, Google Images and JBZD.
 - **Edit by hand.** Phone, date, battery, message, profile picture (with cropping) and more.
-- **Photo of the screen.** As if somebody photographed it with another phone of that time: wavy lines, reflections, bad focus, a forgotten flash, cracks, or an old foil peeling off.
+- **Photo of the screen.** As if somebody photographed it with another phone of that time: wavy lines, reflections, bad focus, a forgotten flash, cracks, a broken display, a yellowed case, or an old foil peeling off.
 - **Saved people.** Keep a friend's name and picture on your device and use them again.
 - **Worn pictures.** Compression as if the picture had been sent around for years.
 

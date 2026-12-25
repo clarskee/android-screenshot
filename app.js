@@ -1762,12 +1762,26 @@ async function make(shot) {
     const blob = await inTurn(`drawing ${PHONES[view.phone].name} (${view.frame?.id || (view.facebook ? "facebook" : "gallery")}, ${allShots().length} in all)`, async () => {
       await loadPictures(view);
       const canvas = drawView(await photoFor(shot, view), view);
-      if (view.snapped) await photograph(canvas, view.snapped, view.phone);
+      const quick = Boolean(sliding && view.snapped && viewing === shot);
+      if (view.snapped) await photograph(canvas, { ...view.snapped, quick }, view.phone);
+      if (quick) { // while a slider moves: a small one, only to look at
+        const small = await new Promise(done => canvas.toBlob(done, "image/jpeg", 0.85));
+        canvas.width = canvas.height = 0;
+        return { small };
+      }
       const file = await toFile(canvas, view);
       canvas.width = canvas.height = 0; // Safari holds on to canvas memory otherwise
       return file;
     });
     if (!blob) throw new Error("A photo is too tall for this browser. Use Full screen in Settings.");
+    if (blob.small) {
+      if (viewing === shot) {
+        const url = $("large").src = URL.createObjectURL(blob.small);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }
+      if (sliding && shot.wanted === wanted) return; // letting go of the slider makes the real one
+      continue;
+    }
     if (shot.wanted !== wanted) continue; // changed meanwhile
     const old = shot.url;
     shot.blob = blob;
@@ -2231,6 +2245,7 @@ ready.catch(() => say("The icons didn't load. Reload the page."));
 // ---------- editing one screenshot by hand ----------
 
 const manualOf = shot => shot.step.manual || {};
+let sliding = false; // a finger is on one of the sliders for the photo
 let typing = null; // the field being typed in: undo takes back all of it at once
 function setManual(field, value) {
   if (typing !== field) remember();
@@ -2322,9 +2337,12 @@ function showEdit() {
   allow("editCrop", canCrop(view.phone, view.time), CROP_PHONES.includes(view.phone) ? "This phone couldn't crop yet on that date" : "This phone couldn't crop screenshots");
   $("editCrop").value = view.crop ? "yes" : "no";
   $("editSnapped").value = view.snapped ? "yes" : "no";
-  for (const id of ["editSurface", "editLight", "editGlass", "editFlash"]) allow(id, Boolean(view.snapped), "For a photo of the screen");
+  for (const id of ["editSurface", "editLight", "editGlass", "editCase", "editFlash"]) allow(id, Boolean(view.snapped), "For a photo of the screen");
   set("editSurface", view.snapped?.surface || "table");
   set("editGlass", view.snapped?.kind || "clean");
+  allow("editHand", Boolean(view.snapped?.held), "For a phone that is held up");
+  set("editHand", view.snapped?.hand ? "yes" : "no");
+  set("editCase", view.snapped?.cover || "none");
   set("editLight", view.snapped?.light || "day");
   $("editFlash").value = view.snapped?.flash ? "yes" : "no";
   allow("editSnapped", snapWorks !== false, "Not in this browser");
@@ -2385,10 +2403,13 @@ $("editSurface").replaceChildren(...[["Lying on", LYING_ON], ["Held up in", HELD
   group.label = label;
   return group;
 }));
+$("editCase").replaceChildren(...Object.entries(COVERS).map(([id, name]) => new Option(name, id)));
+$("editHand").onchange = e => setManual("snapHand", e.target.value);
+$("editCase").onchange = e => setManual("snapCase", e.target.value);
 $("editGlass").replaceChildren(...Object.entries(GLASS_NAMES).map(([id, name]) => new Option(name, id)));
 // Choosing a kind of glass or light starts its sliders afresh.
 const without = ids => Object.fromEntries(Object.entries(manualOf(viewing).snapSet || {}).filter(([id]) => !ids.includes(id)));
-$("editGlass").onchange = e => { const rest = without(["cracks", "scratches", "prints", "crumbs", "film"]); setManual("snapGlass", e.target.value); viewing.step.manual.snapSet = rest; };
+$("editGlass").onchange = e => { const rest = without(["cracks", "scratches", "prints", "crumbs", "film", "dead"]); setManual("snapGlass", e.target.value); viewing.step.manual.snapSet = rest; };
 $("editLight").onchange = e => { const rest = without(["room"]); setManual("snapLight", e.target.value); viewing.step.manual.snapSet = rest; };
 for (const [id, [group, name, min, max]] of Object.entries(KNOBS)) {
   if (!$(`knobs-${group}`)) { const title = element("h3", "", group); title.id = `knobs-${group}`; $("snapKnobs").append(title); }
@@ -2400,6 +2421,13 @@ for (const [id, [group, name, min, max]] of Object.entries(KNOBS)) {
 }
 $("snapAgain").onclick = () => { typing = null; setManual("snapSeed", int(1, 2 ** 31)); };
 $("breakAgain").onclick = () => { typing = null; setManual("snapBreak", int(1, 2 ** 31)); };
+// The small photo is too coarse for the wavy lines.
+$("snapKnobs").addEventListener("pointerdown", e => { sliding = e.target.type === "range" && e.target.id !== "knob-waves"; });
+for (const end of ["pointerup", "pointercancel", "blur"]) addEventListener(end, () => {
+  if (!sliding) return;
+  sliding = false;
+  updateSoon();
+});
 $("knobsReset").onclick = () => { typing = null; setManual("snapSet", {}); };
 $("editSurface").onchange = e => setManual("snapSurface", e.target.value);
 $("editFlash").onchange = e => setManual("snapFlash", e.target.value);
