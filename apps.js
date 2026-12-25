@@ -2,14 +2,14 @@
 
 // More apps a picture can be open in. Sizes (dp), colours, icons and words are from the apps themselves:
 // Snapchat 4.0 (2013) and 9.36 (2016), Instagram 6.11 (2014), 7.14 (2016) and 10.5 (2017),
-// WhatsApp 2.9, 2.11, 2.17 and 2.21, Twitter 3.3 (2012) and 6.32 (2017), YouTube 11.45 (2016).
+// WhatsApp 2.9, 2.11, 2.17 and 2.21, Twitter 3.3 (2012) and 6.32 (2017), YouTube 11.45 (2016) and 13.46 (2018).
 Object.assign(FRAMES, {
   snapchat: { name: "Snapchat", when: [["2013-12-01", "2018-02-01"]] },
   instagram: { name: "Instagram post", when: [["2014-01-01", "2018-01-01"]] },
   story: { name: "Instagram story", when: [["2016-08-02", "2018-01-01"]] },
   whatsapp: { name: "WhatsApp", when: [["2012-12-01", "2022-10-01"]] },
   twitter: { name: "Twitter", when: [["2011-12-08", "2013-04-01"], ["2016-01-01", "2017-06-15"]] },
-  youtube: { name: "YouTube", when: [["2016-05-03", "2017-03-01"]] },
+  youtube: { name: "YouTube", when: [["2016-05-03", "2017-03-01"], ["2017-10-01", "2019-03-01"]] },
 });
 const NEW_FRAMES = ["snapchat", "instagram", "story", "whatsapp", "twitter", "youtube"];
 
@@ -27,12 +27,14 @@ function randomApp() {
     nick, replies: [[reply1, pick(REPLIES)], [reply2, pick(REPLIES)]], post: pick(POSTS), likes: chance(0.6) ? int(3, 240) : int(241, 9900), comments: int(3, 260), hours: int(1, 23), parts: int(1, 7), part: Math.random(),
     chat: chance(0.3) ? "Ty" : null, media: int(1, 180), mediaMore: int(0, 60),
     tweet: pick(TWEETS), retweets: int(0, 900), hearts: int(1, 2400), location: chance(0.4) ? pick(["Warszawa", "Kraków", "Łódź", "Radom", "Sosnowiec"]) : null,
-    videos: sample(VIDEOS, 5), subbed: chance(0.3), ad: chance(0.4), views: int(900, 4200000), subs: int(120, 890000), up: Math.random(), length: int(45, 900), at: 0.05 + Math.random() * 0.8, thumbs: sample([...AVATAR_IDS.landscape, ...AVATAR_IDS.car, ...AVATAR_IDS.motorcycle], 4),
+    videos: sample(VIDEOS, 5), subbed: chance(0.3), dark: chance(0.25), ad: chance(0.4), views: int(900, 4200000), subs: int(120, 890000), up: Math.random(), length: int(45, 900), at: 0.05 + Math.random() * 0.8, thumbs: sample([...AVATAR_IDS.landscape, ...AVATAR_IDS.car, ...AVATAR_IDS.motorcycle], 4),
   };
 }
 const thousands = n => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
 // "261 tys. wyświetleń", the way the lists count.
 const shortViews = n => `${n < 1e6 ? `${Math.floor(n / 1000)} tys.` : `${String(Math.floor(n / 1e5) / 10).replace(".", ",")} mln`} wyświetleń`;
+// "2,2 tys.", "52 tys.", "1,4 mln"
+const shortCount = n => n < 1000 ? String(n) : n < 1e4 ? `${String(Math.floor(n / 100) / 10).replace(".", ",")} tys.` : shortViews(n).replace(" wyświetleń", "");
 const minutes = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
 
 // The colour behind the status bar; Android could not colour it before version 5.
@@ -94,8 +96,8 @@ function drawApp(ctx, view, photo, { k, top, W, H, box, pill, write, art }) {
     }
     return y + step;
   };
-  // Cuts a title that needs more than two lines, wide: the room in dp.
-  const twoLines = (words, size, wide) => {
+  // Cuts a title that needs too many lines, wide: the room in dp.
+  const twoLines = (words, size, wide, most = 2) => {
     ctx.font = `400 ${size * k}px Phone`;
     const count = t => {
       let lines = 1, at = 0;
@@ -105,8 +107,8 @@ function drawApp(ctx, view, photo, { k, top, W, H, box, pill, write, art }) {
       }
       return lines;
     };
-    if (count(words) < 3) return words;
-    while (count(`${words}…`) > 2) words = words.slice(0, -1).trimEnd();
+    if (count(words) <= most) return words;
+    while (count(`${words}…`) > most) words = words.slice(0, -1).trimEnd();
     return `${words}…`;
   };
   const people = app.replies.map(([who, words]) => [who, words]);
@@ -302,6 +304,91 @@ function drawApp(ctx, view, photo, { k, top, W, H, box, pill, write, art }) {
       if (i) text(thousands(i === 1 ? app.retweets : app.hearts), 10 + slot * i + 46, H - 24 - 14 * 1.327 / 2, 14, "#fff");
     });
     put("tw17_share", W - 12 - 24, H - 24);
+    return;
+  }
+
+  if (frame.id === "youtube" && time >= new Date("2017-10-01")) {
+    // The page with named buttons, by the layout files of YouTube 13.46 and a Polish screenshot of September 2018.
+    const dark = app.dark && time >= new Date("2018-09-06"), tall = W * 9 / 16, [[title, channel], ...next] = app.videos;
+    const back = dark ? "#282828" : "#fff", ink = dark ? "#fff" : "#131313", soft = dark ? "#aaaaaa" : "#606060", icon = "#909090", rule = dark ? "rgba(255,255,255,.118)" : "rgba(0,0,0,.118)";
+    // Android's line heights, with and without the space it leaves above and below.
+    const lineOf = size => size * 1.327, tightOf = size => size * 1.172;
+    box(back, 0, 0, W, H);
+    box("#000", 0, 0, W, tall);
+    place(photo, 0, 0, W, tall, false);
+    box("rgba(0,0,0,.6)", 0, 0, W, tall);
+    put("yt_chevron", 28, 26);
+    const cast = frame.cast ? 52 : 0;
+    if (cast) put("yt_cast", W - 62, 26);
+    put("yt_add", W - 114 - cast, 26);
+    put("yt_reshare", W - 62 - cast, 26);
+    put("yt_more", W - 19, 26);
+    put("yt_play18", W / 2, tall / 2);
+    put(app.up < 0.7 ? "yt_skip_off" : "yt_skip", W / 2 - 112, tall / 2);
+    ctx.save();
+    ctx.translate(2 * (W / 2 + 112) * k, 0);
+    ctx.scale(-1, 1);
+    put("yt_skip", W / 2 + 112, tall / 2);
+    ctx.restore();
+    put("yt_full", W - 20, tall - 25.8);
+    write(minutes(Math.round(app.length * app.at)), 16, tall - 25.8 + 12 * 0.356, 12, "#fff");
+    write(minutes(app.length), W - 40, tall - 25.8 + 12 * 0.356, 12, "#fff", { align: "right" });
+    box("rgba(255,255,255,.2)", 0, tall - 2, W, 2);
+    box("rgba(255,255,255,.8)", 0, tall - 2, W * Math.min(1, app.at + 0.19), 2);
+    const knob = 6 + (W - 12) * app.at;
+    box("#ff0000", 0, tall - 2, knob, 2);
+    pill("#ff0000", knob - 6, tall - 7, 12, 12, 6);
+
+    let line = tall + 14;
+    const name = twoLines(title, 16, W - 68);
+    line = flow([[name, ink]], 16, line + 16 * 0.128, 16, tightOf(16) * 1.2, W - 52) - tightOf(16) * 0.2 + 16 * 0.027 + 4;
+    put("yt_down", W - 24, tall + 26, icon);
+    text(`${thousands(app.views)} ${app.views === 1 ? "wyświetlenie" : "wyświetleń"}`, 16, line, 12, soft);
+    line += lineOf(12) + 1;
+    const likes = Math.round(app.views * (0.004 + app.up * 0.02)), column = (W - 28) / 4;
+    [["yt_like", shortCount(likes)], ["yt_dislike", shortCount(Math.round(likes * 0.06))], ["yt_row_share", "Udostępnij"], ["yt_save", time < new Date("2018-07-15") ? "Dodaj do" : "Zapisz"]].forEach(([image, words], i) => {
+      put(image, 14 + column * (i + 0.5), line + 24, icon);
+      text(words, 14 + column * (i + 0.5), line + 40.6, 12, soft, { align: "center" });
+    });
+    line += 52 + lineOf(12);
+    box(rule, 0, line + 1, W, 1);
+    box(rule, 0, line + 54, W, 1);
+    round(face, 32, line + 28, 32);
+    const right = app.subbed ? W - 64 : W - 16, said = write(app.subbed ? "SUBSKRYBUJESZ" : "SUBSKRYBUJ", right, line + 28 + 14 * 0.356, 14, app.subbed ? (dark ? "#717171" : "#909090") : "#ff0000", { weight: 500, align: "right" });
+    const mark = APP_ICONS.yt_mark.w;
+    put(app.subbed ? "yt_marked" : "yt_mark", right - said - 8 - mark / 2, line + 28);
+    if (app.subbed) put(app.up > 0.5 ? "yt_bell" : "yt_bell_off", W - 28, line + 28, dark ? "#fff" : "#606060");
+    const room = right - said - 8 - mark - 8 - 4 - 60, first = line + 28 - (lineOf(16) + lineOf(12)) / 2;
+    text(channel, 60, first, 16, ink, { width: room });
+    text(`${shortCount(app.subs)} ${app.subs < 1000 && [2, 3, 4].includes(app.subs % 10) && ![12, 13, 14].includes(app.subs % 100) ? "subskrypcje" : "subskrypcji"}`, 60, first + lineOf(16), 12, soft, { width: room });
+    line += 56;
+    const mid = line + 28.9;
+    write("Następny", 16, mid + 14 * 0.342, 14, soft);
+    write("Autoodtwarzanie", W - 67.6, mid + 14 * 0.342, 14, soft, { align: "right" });
+    const on = app.whole < 0.7;
+    pill(on ? "rgba(11,131,229,.4)" : dark ? "#5b5b5b" : "#b9b9b9", W - 51, mid - 7, 31, 14, 7);
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.35)";
+    ctx.shadowBlur = 2 * k;
+    ctx.shadowOffsetY = k;
+    pill(on ? "#0b83e5" : dark ? "#bdbdbd" : "#f1f1f1", on ? W - 39 : W - 53, mid - 10, 20, 20, 10);
+    ctx.restore();
+    line += 48.8;
+    app.thumbs.forEach((id, i) => {
+      const y = line + 8;
+      if (y > H) return;
+      place(images.get(id), 16, y, 160, 89, true);
+      const long = minutes(63 + (app.length * (i + 3) * 7) % 1500);
+      ctx.font = `300 ${12 * k}px Phone`;
+      const t = ctx.measureText(long).width / k + 8;
+      pill("rgba(0,0,0,.8)", 168 - t, y + 80 - 14.1, t, 14.1, 2);
+      write(long, 164, y + 80 - 14.1 + 12 * 0.9277, 12, "#fff", { weight: 300, align: "right" });
+      const under = flow([[twoLines(next[i][0], 14, W - 42 - 192, 3), ink]], 192, y, 14, tightOf(14), W - 42) + 3;
+      text(next[i][1], 192, under, 12, soft, { tight: true, width: W - 42 - 192 });
+      text(shortViews(1200 + (app.views * (i + 5)) % 1900000), 192, under + tightOf(12), 12, soft, { tight: true, width: W - 42 - 192 });
+      put("yt_dots", W - 17.4, y + 14.9, icon);
+      line += 104.9;
+    });
     return;
   }
 

@@ -175,8 +175,9 @@ The 2013 chat head pictures are from Facebook 3.1 for Android.
 - Links inside Messenger: the in-app browser of Messenger 80.
 - Google Images: measured from screenshots published by [OnlyGizmos](http://onlygizmos.com/google-finally-rolls-out-the-new-image-search-results-page-for-mobile/2015/08/) (2015) and [XDA](https://www.xda-developers.com/google-search-testing-redesigned-image-viewer-ui/) (2022), with Google's Material icons (Apache 2.0). The Polish wording there and in Messenger's photo count is translated, not taken from the apps.
 - Addresses follow the real sites' patterns, but the pictures they name are made up.
-- Snapchat 4.0 (2013) and 9.36 (2016), Instagram 6.11 (2014), 7.14 (2016) and 10.5 (2017), WhatsApp 2.9 (2013), 2.11 (2014), 2.17 (2017) and 2.21 (2021), Twitter 3.3 (2012) and 6.32 (2017), YouTube 11.45 (2016): layouts, sizes, colours and icons are from the Android apps themselves and belong to their owners. Snapchat and Instagram stories have no status bar because the apps took the whole screen.
+- Snapchat 4.0 (2013) and 9.36 (2016), Instagram 6.11 (2014), 7.14 (2016) and 10.5 (2017), WhatsApp 2.9 (2013), 2.11 (2014), 2.17 (2017) and 2.21 (2021), Twitter 3.3 (2012) and 6.32 (2017), YouTube 11.45 (2016) and 13.46 (2018): layouts, sizes, colours and icons are from the Android apps themselves and belong to their owners. Snapchat and Instagram stories have no status bar because the apps took the whole screen.
 - YouTube's time bar follows the drawing code of YouTube 11.45. The rest of its page is measured from screenshots of May 2016 published by [9to5Google](https://9to5google.com/2016/05/03/youtube-android-autoplay-video/), [Phandroid](https://phandroid.com/2016/05/04/youtube-android-autoplay/) and [Android Police](https://www.androidpolice.com/2016/05/03/youtubes-up-next-autoplay-feature-appears-to-be-rolling-out-to-android/). Most of its icons are the same drawings in sharper copies from version 13.46 (2018); the play button and the subscribe mark are from 11.45. It is only offered from May 2016 to February 2017; when the next design replaced it is not confirmed.
+- YouTube's page of 2017 to 2019 is compared with a Polish screenshot of September 2018 published by [Spider's Web](https://spidersweb.pl/2018/09/ciemny-motyw-youtube-android.html) and with the pictures of its Google Play listing. The button became "Zapisz" in July 2018, as [GoogleWatchBlog](https://www.googlewatchblog.de/) reported. The end of that design in February 2019 is an estimate.
 - Not confirmed for these apps: the exact day each design changed, the edges of Snapchat's round timer, the bar behind WhatsApp's buttons in 2013 and 2014, how WhatsApp words the date, some of the wording in Instagram, and the look of YouTube's page in Polish.
 - All names, captions, comments, titles and numbers in them are invented.
 
@@ -234,3 +235,17 @@ The marks of JBZD (two versions), KWEJK.pl (two versions), Wiocha.pl, Besty.pl, 
 - The Redmi has Gboard, which its software came with, in the look of the Pixel 2.
 - The Galaxy S4 has Google Keyboard 4.0 from the Play Store of its time: three icons of its own Samsung keyboard are in a closed format that couldn't be read.
 - Not confirmed: the order of the icons above the Samsung keys, the size of the S24's key icons, its icon row and "hide" button, whether a P40 Lite's strip looks exactly like this, and SwiftKey's suggested words, picked at random from a list of common Polish words.
+
+## Notification shade pulled down
+
+- Galaxy S8: icons, colours and sizes from its Android 8 system files, compared with screenshots of Samsung Experience 9.0 published by [XDA](https://www.xda-developers.com/). Pixel 3: the Android 9 source code (Apache 2.0), compared with a screenshot by [Digital Trends](https://www.digitaltrends.com/).
+- How far the panel follows the finger and how dark the rest of the screen gets are Android's own formulas.
+- Not confirmed: no screenshot of a shade caught halfway was found. The spacing of the small icons on the Galaxy S8, whether its two text buttons already show while pulling, and the colours of some apps' icons are estimates.
+- Other phones are left out, because no screenshots of their shades were found that are good enough to compare with.
+
+## JBZD page with votes and comments
+
+- m.jbzd.com.pl as the [Internet Archive](https://web.archive.org/) kept it: the page, style sheet, pictures and script of January 2022. Votes and comments are filled in by that script, so their layout comes from its templates. The logo, pictures and default avatar belong to JBZD.
+- Fonts: Open Sans (Apache 2.0) and Ionicons (MIT), from the site's own files.
+- The style sheet of June 2021 has the same rules; in May 2022 the page already had badges, so it is offered from June 2021 to April 2022. The page of 2020 is left out: its like button came from Facebook and no picture's page of that year was kept.
+- Titles, nicknames and comments are made up. The exact start and end dates are estimates.

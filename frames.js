@@ -8,6 +8,7 @@ const FRAMES = {
   messenger: { name: "Messenger photo", when: [["2013-04-12", "2018-01-01"]] },
   web: { name: "Chrome", when: [["2015-03-20", "2100-01-01"]] },
   link: { name: "Link in Messenger", when: [["2016-01-01", "2018-01-01"]] },
+  jbzd: { name: "JBZD with comments", when: [["2021-06-01", "2022-05-01"]] },
   google: { name: "Google Images", when: [["2013-07-01", "2018-09-01"], ["2020-05-01", "2022-10-01"]] },
 };
 const between = (time, spans) => spans.some(([from, to]) => time >= new Date(from) && time < new Date(to));
@@ -44,7 +45,7 @@ const FRIENDS = ["Kasia Nowak", "Michał Wiśniewski", "Ola Wójcik", "Kuba Kami
 
 function randomFrame() {
   return {
-    rolls: Object.fromEntries(["messenger", "web", "google", ...NEW_FRAMES].map(id => [id, Math.random() * 100])),
+    rolls: Object.fromEntries(["messenger", "web", "jbzd", "google", ...NEW_FRAMES].map(id => [id, Math.random() * 100])),
     inMessenger: chance(0.5),
     castRoll: Math.random() * 100,
     urls: HOSTS.map(([, make]) => make("DATE")),
@@ -58,6 +59,7 @@ function randomFrame() {
     ago: int(1, 600),
     short: letters(10),
     app: randomApp(),
+    page: randomJbzd(),
     related: sample(AVATAR_IDS[pick(["landscape", "landscape", "car", "motorcycle"])], 8),
   };
 }
@@ -75,6 +77,7 @@ function frameFor(step, time, manual, marks) {
     id = hits.sort((a, b) => luck(a) - luck(b))[0];
   }
   if (id === "facebook" || !frameFits(id, time)) return null;
+  if (id === "jbzd") return { id, url: jbzdUrl(frame.page), page: frame.page, tabs: frame.tabs, bar: null, pictures: frame.page.comments.map(said => said.face).filter(Boolean) };
   // A picture with a site's watermark is on that site.
   const site = marks.length ? marks[0].replace("Old", "") : "", from = SOURCES.find(([host]) => site && host.includes(site));
   const here = HOSTS.map((entry, i) => i).filter(i => site && frame.urls[i].includes(site) && between(time, [HOSTS[i][0]]));
@@ -87,7 +90,7 @@ function frameFor(step, time, manual, marks) {
 
 // Dark or light status bar, as the app made it.
 function frameTheme(frame, time) {
-  return frame.id === "web" && time >= new Date("2018-09-05") ? "light" : "dark";
+  return ["web", "jbzd"].includes(frame.id) && time >= new Date("2018-09-05") ? "light" : "dark";
 }
 
 const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
@@ -158,13 +161,17 @@ function drawFrame(ctx, view, photo, k, top, bottom) {
     return;
   }
 
-  if (frame.id === "web" || frame.id === "link") {
+  if (["web", "link", "jbzd"].includes(frame.id)) {
     const [scheme, rest] = frame.url.includes("://") ? frame.url.split("://") : ["https", frame.url];
     const slash = rest.indexOf("/"), host = slash < 0 ? rest : rest.slice(0, slash), path = slash < 0 ? "" : rest.slice(slash);
-    const secure = scheme === "https", bar = frame.id === "web" ? 56 : 48, dark = view.time >= new Date("2017-04-19");
+    const secure = scheme === "https", bar = frame.id === "link" ? 48 : 56, dark = view.time >= new Date("2017-04-19");
     const low = PHONES[view.phone].gesture ? 24 : 0; // the strip behind the gesture bar
     box(dark ? "#0e0e0e" : "#fff", 0, bar, W, H - bar);
-    show(bar, H - low, !dark);
+    if (frame.id === "jbzd") {
+      const scroll = jbzdScroll(frame.page, photo, W, H - low - bar); // Chrome's own bar goes away when the page moves up
+      drawJbzd(ctx, view, photo, scroll ? 0 : bar + 1, H - low, scroll, { k, top, box, pill, write });
+      if (scroll) return low && box("#fff", 0, H - low, W, low);
+    } else show(bar, H - low, !dark);
     if (frame.id === "link") {
       box("#3b5998", 0, 0, W, 48);
       icon("msgrclose", 24, 24, "#fff");

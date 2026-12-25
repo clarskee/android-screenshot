@@ -186,6 +186,9 @@ function randomEvents() {
     bannerRoll: Math.random() * 100,
     slideRoll: Math.random() * 100,
     slide: Math.random(), // how far it has come
+    shadeRoll: Math.random() * 100,
+    shadePull: Math.random(), // how far down the finger is
+    shadeRotates: chance(0.5),
     callRoll: Math.random() * 100,
     caller: pick(CALLERS),
     rcbRoll: Math.random() * 100,
@@ -305,6 +308,7 @@ function describe(profile, steps, settings, altar = -1) {
       toast: asked("toast", step.toastRoll < settings.toastChance),
       tint: TINT_PHONES.includes(profile.phone) && asked("tint", isNight(date) && step.tintRoll < settings.tintChance),
       keyboard: hasKeyboard(profile.phone) && asked("keyboard", step.keyboardRoll < settings.keyboardChance),
+      shade: Boolean(SHADES[profile.phone]) && asked("shade", step.shadeRoll < settings.shadeChance),
       lastShot: Boolean(LAST_SHOT[profile.phone]) && asked("lastShot", step.lastShotRoll < settings.lastShotChance),
     };
     const there = choosePopups(profile.phone, Object.keys(wants).filter(id => wants[id]), Object.keys(manual), step.limitRoll, settings.limit);
@@ -350,6 +354,8 @@ function describe(profile, steps, settings, altar = -1) {
       chat: shown,
       banner,
       slide: SLIDES[profile.phone] && asked("slide", step.slideRoll < settings.slideChance) ? step.slide : null,
+      shade: there.has("shade") ? 0.35 + step.shadePull * 0.65 : null,
+      shadeRotates: step.shadeRotates,
       volume,
       call: there.has("call") ? manual.call === undefined ? step.caller : manual.call === "private" ? "" : manual.call : null,
       rcb: there.has("rcb") ? manual.rcb || rcbText(date, step.rcbPick) : null,
@@ -372,7 +378,7 @@ const FACEBOOK_FROM = new Date(2016, 2, 1), FACEBOOK_TO = new Date(2020, 0, 1);
 const APP_FILES = {
   gallery: ["Gallery", "miui.gallery", "android.gallery3d"], facebook: ["Facebook", "facebook.katana"],
   snapchat: ["Snapchat", "snapchat.android"], instagram: ["Instagram", "instagram.android"], story: ["Instagram", "instagram.android"], whatsapp: ["WhatsApp", "whatsapp"], twitter: ["Twitter", "twitter.android"], youtube: ["YouTube", "google.android.youtube", "android.youtube"],
-  messenger: ["Messenger", "facebook.orca"], link: ["Messenger", "facebook.orca"], web: ["Chrome", "android.chrome", "android.chrome"], google: ["Chrome", "android.chrome", "android.chrome"],
+  messenger: ["Messenger", "facebook.orca"], link: ["Messenger", "facebook.orca"], web: ["Chrome", "android.chrome", "android.chrome"], jbzd: ["Chrome", "android.chrome", "android.chrome"], google: ["Chrome", "android.chrome", "android.chrome"],
 };
 function fileName({ time, phone, facebook, frame, passes = [], pictureId }) {
   const [label, miui, huawei] = APP_FILES[frame ? frame.id : facebook ? "facebook" : "gallery"];
@@ -417,9 +423,10 @@ async function loadAssets() {
   const font = new FontFace("Phone", `url(${FONT})`, { weight: "100 900", stretch: "75% 100%" });
   const others = [["Droid", "Droid", "400"], ["Droid", "DroidBold", "700"], ["Choco", "Choco", "400"], ["Cool", "Cool", "400"], ["Rosemary", "Rosemary", "400"], ["Condensed", "Condensed", "400"], ["Google", "Google", "500"]]
     .map(([family, file, weight]) => new FontFace(family, `url(${PHONE_FONTS[file]})`, { weight }));
+  others.push(new FontFace("Site", `url(${JBZD_FONTS.regular})`, { weight: "400" }), new FontFace("Site", `url(${JBZD_FONTS.bold})`, { weight: "700" }), new FontFace("SiteIcons", `url(${JBZD_FONTS.icons})`));
   others.push(new FontFace("Keys", `url(${KEYBOARD_FONT})`));
   for (const face of await Promise.all([font, ...others].map(face => face.load()))) document.fonts.add(face);
-  await Promise.all([...Object.values(MARKS), ...Object.values(POPUPS), ...Object.values(EXTRAS), ...Object.values(ALERTS), ...Object.values(KEYBOARD), ...Object.values(APP_ICONS), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
+  await Promise.all([...Object.values(MARKS), ...Object.values(JBZD), ...Object.values(POPUPS), ...Object.values(SHADE_ICONS), ...Object.values(EXTRAS), ...Object.values(ALERTS), ...Object.values(KEYBOARD), ...Object.values(APP_ICONS), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
     .map(async asset => images.set(asset, await loadImage(asset.src))));
 }
 
@@ -714,8 +721,10 @@ function roundRect(path, x, y, w, h, r) { // Safari has its own only since versi
 
 function recolour(asset, color, solid) { // solid: every colour becomes this one
   if (!color) return images.get(asset);
-  const key = `${color} ${solid ? 1 : 0} ${asset.src.length} ${asset.src.slice(-90)}`;
-  if (!recoloured.has(key)) {
+  const key = `${color} ${solid ? 1 : 0}`;
+  if (!recoloured.has(asset)) recoloured.set(asset, new Map());
+  const known = recoloured.get(asset);
+  if (!known.has(key)) {
     const img = images.get(asset), [tile, t] = newCanvas(img.naturalWidth, img.naturalHeight);
     t.fillStyle = color;
     t.fillRect(0, 0, 1, 1);
@@ -728,9 +737,9 @@ function recolour(asset, color, solid) { // solid: every colour becomes this one
       d[i] = r; d[i + 1] = g; d[i + 2] = b;
     }
     t.putImageData(pixels, 0, 0);
-    recoloured.set(key, tile);
+    known.set(key, tile);
   }
-  return recoloured.get(key);
+  return known.get(key);
 }
 
 const emojiKey = (set, char) => `emoji/${set}/${char}`;
@@ -763,8 +772,8 @@ function richText(ctx, view, text, size, x, y, color) {
   return width;
 }
 
-function drawPhoneBar(ctx, view, colors) {
-  const phone = PHONES[view.phone], k = OUT_W / phone.wide, set = ICONS[phone.icons];
+function drawPhoneBar(ctx, view, colors, phone = PHONES[view.phone]) {
+  const k = OUT_W / phone.wide, set = ICONS[phone.icons];
   const mid = (phone.mid || phone.bar / 2) * k, family = view.font;
   const icon = colors.icon;
   const note = phone.note, scales = phone.scale || {};
@@ -1131,9 +1140,10 @@ function drawPhone(photo, view) {
   }
   if (view.chat) drawChat(ctx, view, bar, room);
   drawShadeBelowBar(ctx, view);
-  if (!hidesBar(view)) drawPhoneBar(ctx, view, colors);
+  if (!hidesBar(view) && view.shade == null) drawPhoneBar(ctx, view, colors);
   drawPhoneButtons(ctx, view, colors, height);
   if (view.keyboard) drawKeyboard(ctx, view, height);
+  if (view.shade != null) drawPulledShade(ctx, view);
   drawPopups(ctx, view, bar, height);
   return canvas;
 }
@@ -1184,7 +1194,7 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, slideChance: 20, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, storyChance: 5, whatsappChance: 8, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, slideChance: 20, shadeChance: 5, jbzdChance: 10, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, keyboardChance: 5, tintChance: 10, limit: 1, scribbleChance: 10, rainbowChance: 50, cropChance: 10, insideChance: 5, facebookChance: 30, messengerChance: 15, snapchatChance: 8, instagramChance: 8, storyChance: 5, whatsappChance: 8, twitterChance: 5, youtubeChance: 5, castChance: 30, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
 settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
 if (!settings.eras.length) settings.eras = DEFAULTS.eras;
@@ -1881,7 +1891,7 @@ function nudge(by) {
   moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
 }
 
-const CHANCES = ["castChance", "cropChance", "insideChance", "scribbleChance", "rainbowChance", "bannerChance", "slideChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", ...NEW_FRAMES.map(id => `${id}Chance`), "webChance", "googleChance", "markChance"];
+const CHANCES = ["castChance", "jbzdChance", "cropChance", "insideChance", "scribbleChance", "rainbowChance", "bannerChance", "slideChance", "shadeChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "keyboardChance", "tintChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", ...NEW_FRAMES.map(id => `${id}Chance`), "webChance", "googleChance", "markChance"];
 
 const tripsText = n => n ? `${n} ${n === 1 ? "time" : "times"}` : "never, original file";
 
@@ -2100,6 +2110,8 @@ function showEdit() {
   set("editBanner", view.banner?.message || "");
   $("editSlide").closest("label").hidden = !hasNotice(view);
   $("editSlide").value = view.slide == null ? "no" : "yes";
+  $("editShade").closest("label").hidden = !SHADES[view.phone];
+  $("editShade").value = view.shade == null ? "no" : "yes";
   set("editVolume", view.volume === null ? "none" : Math.round(view.volume * 4) * 25);
   $("editCall").closest("label").hidden = !CALL_PHONES.includes(view.phone);
   set("editCall", view.call == null ? "" : callerName(view.phone, view.call));
@@ -2162,6 +2174,7 @@ $("editCarrier").oninput = e => setManual("carrier", e.target.value);
 $("editMessage").oninput = e => setManual("message", e.target.value);
 $("editBanner").oninput = e => setManual("banner", e.target.value);
 $("editSlide").onchange = e => setManual("slide", e.target.value);
+$("editShade").onchange = e => setManual("shade", e.target.value);
 $("editVolume").onchange = e => setManual("volume", e.target.value === "none" ? "none" : Number(e.target.value));
 $("editCall").oninput = e => { const name = e.target.value.trim(); setManual("call", /^numer prywatny$/i.test(name) ? "private" : name); };
 $("editRcb").oninput = e => setManual("rcb", e.target.value.trim());
@@ -2186,3 +2199,9 @@ $("editReset").onclick = () => {
   document.activeElement.blur();
   update();
 };
+
+// What was tapped before this script was in (see index.html).
+document.removeEventListener("click", early.listen);
+document.querySelector("#start [data-add]").textContent = "Choose photos";
+if ($("files").files.length) $("files").onchange({ target: $("files") });
+for (const button of early.taps) button.click();

@@ -24,6 +24,17 @@
   <symbol id="i-edit" viewBox="0 0 24 24"><path fill="currentColor" d="M5 19h1.425L16.2 9.225L14.775 7.8L5 17.575zm-2 2v-4.25L16.2 3.575q.3-.275.663-.425t.762-.15t.775.15t.65.45L20.425 5q.3.275.438.65T21 6.4q0 .4-.137.763t-.438.662L7.25 21zM19 6.4L17.6 5zm-3.525 2.125l-.7-.725L16.2 9.225z"/></symbol>
 </svg>
 <input id="files" type="file" accept="image/*" multiple hidden>
+<script>
+// The big scripts take a while on a slow connection. Until they are in, photos can be chosen already and other taps wait.
+const early = { taps: new Set(), listen(e) {
+  const button = e.target.closest?.("button");
+  if (!button) return;
+  if (button.matches("[data-add]")) document.getElementById("files").click();
+  else early.taps.add(button);
+} };
+document.addEventListener("click", early.listen);
+document.getElementById("files").onchange = () => { document.querySelector("#start [data-add]").textContent = "Loading…"; };
+</script>
 
 <header id="top">
   <h1>Screenshotter</h1>
@@ -107,8 +118,10 @@
       <input id="whatsappChance" type="range" min="0" max="100" step="5"><small>2013 to 2022</small></label>
     <label class="range">Old Twitter <span id="twitterChanceText"></span>
       <input id="twitterChance" type="range" min="0" max="100" step="5"><small>2012 to 2013, 2016 to 2017</small></label>
+    <label class="range">JBZD with votes and comments <span id="jbzdChanceText"></span>
+      <input id="jbzdChance" type="range" min="0" max="100" step="5"><small>June 2021 to April 2022</small></label>
     <label class="range">YouTube, paused <span id="youtubeChanceText"></span>
-      <input id="youtubeChance" type="range" min="0" max="100" step="5"><small>May 2016 to February 2017</small></label>
+      <input id="youtubeChance" type="range" min="0" max="100" step="5"><small>May 2016 to February 2017, October 2017 to February 2019</small></label>
     <label class="range">Cast button in YouTube <span id="castChanceText"></span>
       <input id="castChance" type="range" min="0" max="100" step="5"><small>Shows when there is a TV on the same Wi-Fi</small></label>
     <label class="range">Link to the picture <span id="webChanceText"></span>
@@ -132,6 +145,8 @@
       <input id="rcbChance" type="range" min="0" max="100" step="5"><small>From December 2018, fits the time of year</small></label>
     <label class="range">Notification caught halfway in <span id="slideChanceText"></span>
       <input id="slideChance" type="range" min="0" max="100" step="5"><small>When there is one: a message, call, alert or battery warning</small></label>
+    <label class="range">Shade half pulled down <span id="shadeChanceText"></span>
+      <input id="shadeChance" type="range" min="0" max="100" step="5"><small>Galaxy S8 and Pixel 3</small></label>
     <label class="range">Low battery warning <span id="lowChanceText"></span>
       <input id="lowChance" type="range" min="0" max="100" step="5"><small>Once per phone, when it gets to 15%</small></label>
     <label class="range">Toast <span id="toastChanceText"></span>
@@ -194,6 +209,7 @@
     <label>Message <input id="editMessage" type="text" placeholder="None" autocomplete="off"></label>
     <label>Pop-up <input id="editBanner" type="text" placeholder="None" autocomplete="off"></label>
     <label>Notification <select id="editSlide"><option value="no">Fully in</option><option value="yes">Halfway in</option></select></label>
+    <label>Shade <select id="editShade"><option value="no">Closed</option><option value="yes">Half pulled down</option></select></label>
     <label>Volume <select id="editVolume"><option value="none">Not shown</option><option value="0">Silent</option><option value="25">Low</option><option value="50">Half</option><option value="75">High</option><option value="100">Full</option></select></label>
     <label>Incoming call <input id="editCall" type="text" list="callers" placeholder="None" maxlength="40" autocomplete="off"></label>
     <datalist id="callers"><option value="Mama"><option value="Numer prywatny"></datalist>
@@ -238,11 +254,15 @@
 <script src="marks.js"></script>
 <script src="jpeg.js"></script>
 <script src="frames.js"></script>
+<script src="jbzd-assets.js"></script>
+<script src="jbzd.js"></script>
 <script src="apps-assets.js"></script>
 <script src="apps.js"></script>
 <script src="messages.js"></script>
 <script src="popup-assets.js"></script>
 <script src="popups.js"></script>
+<script src="shade-assets.js"></script>
+<script src="shade.js"></script>
 <script src="extras-assets.js"></script>
 <script src="extras.js"></script>
 <script src="alerts-assets.js"></script>
