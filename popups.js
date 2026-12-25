@@ -23,6 +23,10 @@ function popupPen(ctx, view) {
       else if (text === view.banner?.message) spot("message", x * k, top * k, w, size * 1.327 * k);
       return w / k;
     },
+    wide(text, size, weight = 400) {
+      ctx.font = `${weight} ${size * k}px ${view.font}`;
+      return richText(ctx, view, text, size * k) / k;
+    },
     // Text cut into at most `most` lines; the last one is shortened.
     lines(text, size, room, most, weight = 400) {
       ctx.font = `${weight} ${size * k}px ${view.font}`;
@@ -110,6 +114,7 @@ function popupPen(ctx, view) {
 function drawPopups(ctx, view, top, height) {
   const tall = height * (PHONES[view.phone].wide || 360) / OUT_W;
   if (view.banner) drawBanner(ctx, view, top);
+  if (view.call != null || view.rcb) drawAlerts(ctx, view, top);
   if (view.volume != null && tall > (SIDE_PANELS.includes(view.phone) ? 420 : 240)) drawVolume(ctx, view, top, height);
   if (view.toast || view.low || view.lastShot) drawExtras(ctx, view, top, height);
 }
@@ -377,9 +382,11 @@ function drawBanner(ctx, view, top, note = null) {
       oneui: { y: bar + 4, side: 0, pad: 24, icon: 14, head: 25, small: 12, title: 40, size: 15, text: 13, gap: 2, body: 40 + 28 * 1.327 + 2 + 8, pic: [44, 35], buttons: 52, radius: 26, bg: "#fcfcfc", ink: "#252525", grey: "#515151", faint: "#515151", spread: true },
     };
     look.pixel2 = look.nexus5x;
-    const { y, side, pad, icon, head, small, title, size, text, gap, body, pic: [picTop, pic], buttons, strip, radius = 0, weight = 400, end, spread, start = 16 } = look[phone];
+    const { y, side, pad, icon, head, small, title, size, text, gap, body: shortBody, pic: [picTop, pic], buttons, strip, radius = 0, weight = 400, end, spread, start = 16 } = look[phone];
     const ink = dark ? "#e0e0e0" : look[phone].ink || "#212121", grey = dark ? "#b0b0b0" : look[phone].grey || "#757575", faint = dark ? "#b0b0b0" : look[phone].faint || "#757575";
-    const blue = note ? note.color : dark ? "#4ba3ff" : ORCA_BLUE, press = note?.actionColor || blue, labels = note?.actions || ACTIONS, x = side + pad, sign = { galaxyS6: POPUPS.s6_note, galaxyS8: POPUPS.s8_note, oneui: POPUPS.s10_note, p40lite: POPUPS.p40_note }[phone] || POPUPS.n_more;
+    const blue = note ? note.color : dark ? "#4ba3ff" : ORCA_BLUE, press = note?.actionColor || blue, labels = note?.actions || ACTIONS, inks = note?.actionColors || [], x = side + pad, sign = { galaxyS6: POPUPS.s6_note, galaxyS8: POPUPS.s8_note, oneui: POPUPS.s10_note, p40lite: POPUPS.p40_note }[phone] || POPUPS.n_more;
+    const right = wide - side - pad, pictured = !note || note.picture, space = right - (pictured ? pic + 8 : 0) - x;
+    const lines = note?.most ? pen.lines(message, text, space, note.most) : [message], body = shortBody + (lines.length - 1) * text * 1.327;
     const inside = pen.box(side, y, wide - 2 * side, body + buttons, radius, dark ? "#252525" : look[phone].bg || "#ffffff", 8);
     if (note) pen.middle(note.icon, x + icon / 2, y + head, blue, icon);
     else logo(x + icon / 2, y + head, icon, blue);
@@ -391,11 +398,9 @@ function drawBanner(ctx, view, top, note = null) {
       at += pen.text("teraz", at, line, small, faint) + 2;
     }
     pen.middle(sign, at + sign.w / 2, y + head + 0.5, blue);
-    const right = wide - side - pad;
-    const pictured = !note || note.picture, space = right - (pictured ? pic + 8 : 0) - x;
     if (pictured) picture(right - pic, y + picTop, pic, false);
     pen.text(name, x, y + title, size, ink, { weight, room: space });
-    pen.text(message, x, y + title + size * 1.327 + gap, text, grey, { room: space });
+    lines.forEach((line, i) => pen.text(line, x, y + title + size * 1.327 + gap + i * text * 1.327, text, grey, { room: space }));
     if (strip) {
       ctx.save();
       ctx.clip(inside);
@@ -404,13 +409,13 @@ function drawBanner(ctx, view, top, note = null) {
     }
     const style = { weight: end ? 700 : 500 }, middle = y + body + (spread ? 22.5 : buttons / 2) - 14 * 0.6635;
     if (spread) {
-      labels.forEach((label, i) => pen.text(label, x + (right - x) * (i + 0.5) / labels.length, middle, 14, press, { ...style, align: "center" }));
+      labels.forEach((label, i) => pen.text(label, x + (right - x) * (i + 0.5) / labels.length, middle, 14, inks[i] || press, { ...style, align: "center" }));
     } else if (end) {
       let edge = wide - 24;
-      for (const label of [...labels].reverse()) edge -= pen.text(label.toUpperCase(), edge, middle, 14, press, { ...style, align: "right" }) + 36;
+      for (const label of [...labels].reverse()) edge -= pen.text(label.toUpperCase(), edge, middle, 14, inks[labels.indexOf(label)] || press, { ...style, align: "right" }) + 36;
     } else {
       let from = side + start + (phone === "p40lite" ? 8 : 0);
-      for (const label of labels) from += pen.text(label.toUpperCase(), from, middle, 14, press, style) + (phone === "p40lite" ? 24 : 28);
+      for (const label of labels) from += pen.text(label.toUpperCase(), from, middle, 14, inks[labels.indexOf(label)] || press, style) + (phone === "p40lite" ? 24 : 28);
     }
   }
 
@@ -420,7 +425,7 @@ function drawBanner(ctx, view, top, note = null) {
     ctx.lineWidth = 1;
     ctx.strokeStyle = "rgba(0,0,0,.1)";
     ctx.stroke(pen.box(8, 8, wide - 16, h, 11.64, night ? "rgba(23,24,26,.95)" : "rgba(255,255,255,.96)", 10));
-    pen.middle(POPUPS.orca, 8 + 60.36 / 2, 8 + h / 2, null, 36);
+    pen.middle(note ? note.icon : POPUPS.orca, 8 + 60.36 / 2, 8 + h / 2, null, 36);
     const right = wide - 8 - 13.45, x = 8 + 60.36;
     const time = pen.text("teraz", right, 8 + 12.73 + 3, 10.9, night ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.25)", { align: "right" });
     pen.text(name, x, 8 + 12.73, 13.82, night ? "#d6d6d6" : "#171717", { weight: 500, room: right - x - time - 8 });
@@ -431,28 +436,30 @@ function drawBanner(ctx, view, top, note = null) {
   function conversationBanner() {
     const samsung = phone === "galaxyS24";
     const [side, radius, pic, from, padTop, badge, body, buttons] = samsung ? [10, 22, 32, 62, 16, 16, 12 + 14 * 1.327 * 2 + 2 + 8, 48] : [16, 28, 48, 80, 20, 20, 88, 60];
+    const lines = note ? pen.lines(message, 14, wide - 2 * side - 16 - from - (samsung ? 20 : 24) - 12, note.most) : [message], more = (lines.length - 1) * 14 * 1.327, labels = note?.actions || ACTIONS;
     const y = bar + 8, ink = samsung ? (dark ? "#eaeaeb" : "#252528") : dark ? "#e1e3e5" : "#191c1e", grey = samsung ? ink : dark ? "#c0c7cd" : "#40484d", faint = samsung ? (dark ? "#b7b7bb" : "#636368") : grey;
     const surface = samsung ? (dark ? "rgba(58,58,61,.95)" : "rgba(252,252,255,.95)") : dark ? "#2e3133" : "#fcfcff";
-    pen.box(side, y, wide - 2 * side, body + buttons, radius, surface, 8);
+    pen.box(side, y, wide - 2 * side, body + more + buttons, radius, surface, 8);
     const x = side + 16, top = y + padTop;
     picture(x, top, pic, true);
     const reach = samsung ? 18 + badge / 2 : pic + 4 - badge / 2, bx = x + reach, by = top + reach;
     pen.dot(bx, by, badge / 2, samsung ? "#ffffff" : dark ? "#2e3133" : "#fcfcff");
-    pen.dot(bx, by, badge / 2 - (samsung ? 0.5 : 2), "#0084ff");
-    logo(bx, by, samsung ? 8 : 9, "#ffffff");
+    pen.dot(bx, by, badge / 2 - (samsung ? 0.5 : 2), note ? note.badge : "#0084ff");
+    if (note) pen.middle(note.icon, bx, by, "#ffffff", samsung ? 9 : 10);
+    else logo(bx, by, samsung ? 8 : 9, "#ffffff");
     const text = side + from, right = wide - side - 16, pill = samsung ? 20 : 24, line = samsung ? y + 12 : y + (88 - 14 * 1.327 * 2 - 2) / 2, small = samsung ? 11 : 12;
     const wideName = pen.text(name, text, line, 14, ink, { weight: samsung ? 600 : 500, room: right - text - 100 });
     let at = text + wideName + 4;
     at += pen.text("•", at, line + (14 - small) * 1.056, small, faint) + 4;
     pen.text("teraz", at, line + (14 - small) * 1.056, small, faint);
-    pen.text(message, text, line + 14 * 1.327 + 2, 14, grey, { room: right - text - pill - 12 });
+    lines.forEach((words, i) => pen.text(words, text, line + 14 * 1.327 * (i + 1) + 2, 14, grey, { room: right - text - pill - 12 }));
     const cy = samsung ? y + 12 + 10 : y + 44;
     if (!samsung) pen.dot(right - 12, cy, 12, dark ? "#454749" : "#e1e3e5");
     pen.middle(samsung ? POPUPS.s24_note : POPUPS.s_more, right - pill / 2, cy, ink);
     const blue = dark ? "#8ab4ff" : samsung ? "#1b6cf7" : "#0064d1";
-    const middle = y + body + (samsung ? 22 : 24) - 14 * 0.6635;
+    const middle = y + body + more + (samsung ? 22 : 24) - 14 * 0.6635;
     let start = side + from;
-    if (samsung) ACTIONS.forEach((label, i) => pen.text(label, side + (wide - 2 * side) * (i + 0.5) / 2, middle, 14, blue, { weight: 600, align: "center" }));
-    else for (const label of ACTIONS) start += pen.text(label, start, middle, 14, blue, { weight: 500 }) + 28;
+    if (samsung) labels.forEach((label, i) => pen.text(label, side + (wide - 2 * side) * (i + 0.5) / labels.length, middle, 14, blue, { weight: 600, align: "center" }));
+    else for (const label of labels) start += pen.text(label, start, middle, 14, blue, { weight: 500 }) + 28;
   }
 }

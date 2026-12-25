@@ -184,6 +184,10 @@ function randomEvents() {
     volumeRoll: Math.random() * 100,
     volumeLevel: Math.random(),
     bannerRoll: Math.random() * 100,
+    callRoll: Math.random() * 100,
+    caller: pick(CALLERS),
+    rcbRoll: Math.random() * 100,
+    rcbPick: Math.random(),
     lowRoll: Math.random() * 100,
     toastRoll: Math.random() * 100,
     toastPick: Math.random(),
@@ -281,9 +285,12 @@ function describe(profile, steps, settings, altar = -1) {
       : manual.message && { group: false, avatar: step.chat.avatar, left: step.chat.left, height: step.chat.height, unread: 1, ...chat, message: manual.message };
     // What else is on the screen. When it is too much, some of it stays away.
     const battery = batteries[i], asked = (field, roll) => manual[field] === undefined ? roll : manual[field] !== "no" && manual[field] !== "none" && manual[field] !== "" && manual[field] !== false;
+    const date = new Date(manual.time || time + step.second * 1000);
     const wants = {
       banner: hasBanners(profile.phone) && asked("banner", settings.messages && !manual.message && step.bannerRoll < settings.bannerChance),
       volume: asked("volume", step.volumeRoll < settings.volumeChance),
+      call: CALL_PHONES.includes(profile.phone) && asked("call", step.callRoll < settings.callChance),
+      rcb: hasAlerts(profile.phone, date) && asked("rcb", step.rcbRoll < settings.rcbChance),
       low: Boolean(LOW_BATTERY[profile.phone]) && asked("low", battery.low),
       toast: asked("toast", step.toastRoll < settings.toastChance),
       lastShot: Boolean(LAST_SHOT[profile.phone]) && asked("lastShot", step.lastShotRoll < settings.lastShotChance),
@@ -304,7 +311,6 @@ function describe(profile, steps, settings, altar = -1) {
     const notches = volumeSteps(profile.phone);
     let volume = there.has("volume") ? manual.volume === undefined ? step.volumeLevel : manual.volume / 100 : null;
     if (volume !== null) volume = Math.round(volume * notches) / notches;
-    const date = new Date(manual.time || time + step.second * 1000);
     // This photo viewer looked like this from the start of reactions until about 2019.
     const post = date >= FACEBOOK_FROM && date < FACEBOOK_TO
       && (manual.opened ? manual.opened === "facebook" : step.facebookRoll < settings.facebookChance) && step.facebook;
@@ -332,6 +338,8 @@ function describe(profile, steps, settings, altar = -1) {
       chat: shown,
       banner,
       volume,
+      call: there.has("call") ? manual.call === undefined ? step.caller : manual.call === "private" ? "" : manual.call : null,
+      rcb: there.has("rcb") ? manual.rcb || rcbText(date, step.rcbPick) : null,
       low: there.has("low"),
       toast: there.has("toast") ? manual.toast || TOASTS[Math.floor(step.toastPick * TOASTS.length)] : null,
       lastShot: there.has("lastShot"),
@@ -393,7 +401,7 @@ async function loadAssets() {
   const others = [["Droid", "Droid", "400"], ["Droid", "DroidBold", "700"], ["Choco", "Choco", "400"], ["Cool", "Cool", "400"], ["Rosemary", "Rosemary", "400"], ["Condensed", "Condensed", "400"], ["Google", "Google", "500"]]
     .map(([family, file, weight]) => new FontFace(family, `url(${PHONE_FONTS[file]})`, { weight }));
   for (const face of await Promise.all([font, ...others].map(face => face.load()))) document.fonts.add(face);
-  await Promise.all([...Object.values(MARKS), ...Object.values(POPUPS), ...Object.values(EXTRAS), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
+  await Promise.all([...Object.values(MARKS), ...Object.values(POPUPS), ...Object.values(EXTRAS), ...Object.values(ALERTS), ...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
     .map(async asset => images.set(asset, await loadImage(asset.src))));
 }
 
@@ -1149,7 +1157,7 @@ async function makeZip(files) {
 // ---------- state ----------
 
 const $ = id => document.getElementById(id);
-const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, volumeChance: 5, lowChance: 5, toastChance: 5, lastShotChance: 5, limit: 1, scribbleChance: 10, rainbowChance: 50, facebookChance: 30, messengerChance: 15, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, dirtyChance: 15, typoChance: 25, bannerChance: 10, volumeChance: 5, lowChance: 5, callChance: 5, rcbChance: 5, toastChance: 5, lastShotChance: 5, limit: 1, scribbleChance: 10, rainbowChance: 50, facebookChance: 30, messengerChance: 15, webChance: 15, googleChance: 10, markChance: 20, trips: 1, crunchChance: 25, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
 const settings = { ...DEFAULTS, ...readSettings() };
 settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
 if (!settings.eras.length) settings.eras = DEFAULTS.eras;
@@ -1775,7 +1783,7 @@ function nudge(by) {
   moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
 }
 
-const CHANCES = ["scribbleChance", "rainbowChance", "bannerChance", "volumeChance", "lowChance", "toastChance", "lastShotChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", "webChance", "googleChance", "markChance"];
+const CHANCES = ["scribbleChance", "rainbowChance", "bannerChance", "volumeChance", "lowChance", "callChance", "rcbChance", "toastChance", "lastShotChance", "dirtyChance", "typoChance", "messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance", "crunchChance", "messengerChance", "webChance", "googleChance", "markChance"];
 
 const tripsText = n => n ? `${n} ${n === 1 ? "time" : "times"}` : "never, original file";
 
@@ -1993,6 +2001,11 @@ function showEdit() {
   $("editBanner").closest("label").hidden = !hasBanners(view.phone);
   set("editBanner", view.banner?.message || "");
   set("editVolume", view.volume === null ? "none" : Math.round(view.volume * 4) * 25);
+  $("editCall").closest("label").hidden = !CALL_PHONES.includes(view.phone);
+  set("editCall", view.call == null ? "" : callerName(view.phone, view.call));
+  $("editRcb").closest("label").hidden = !hasAlerts(view.phone, new Date(view.time));
+  set("editRcb", view.rcb || "");
+  $("alerts").replaceChildren(...[0, 0.3, 0.6, 0.9].map(roll => new Option("", rcbText(new Date(view.time), roll))));
   $("editLow").closest("label").hidden = !LOW_BATTERY[view.phone];
   $("editLow").value = view.low ? "yes" : "no";
   set("editToast", view.toast || "");
@@ -2042,6 +2055,8 @@ $("editCarrier").oninput = e => setManual("carrier", e.target.value);
 $("editMessage").oninput = e => setManual("message", e.target.value);
 $("editBanner").oninput = e => setManual("banner", e.target.value);
 $("editVolume").onchange = e => setManual("volume", e.target.value === "none" ? "none" : Number(e.target.value));
+$("editCall").oninput = e => { const name = e.target.value.trim(); setManual("call", /^numer prywatny$/i.test(name) ? "private" : name); };
+$("editRcb").oninput = e => setManual("rcb", e.target.value.trim());
 $("editLow").onchange = e => setManual("low", e.target.value);
 $("editToast").oninput = e => setManual("toast", e.target.value.trim());
 $("editLastShot").onchange = e => setManual("lastShot", e.target.value);

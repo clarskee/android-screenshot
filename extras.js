@@ -18,6 +18,8 @@ const LAST_SHOT = { nexus4: "ticker", nexus5: "ticker", galaxyS3: "ticker", pixe
 function choosePopups(phone, wanted, manual, roll, limit) {
   const place = {
     banner: "top",
+    call: "top",
+    rcb: "top",
     volume: SIDE_PANELS.includes(phone) ? "side" : /^(gingerbread|nexus4|nexus5|galaxyS3|huawei|huaweiDual)$/.test(phone) ? "middle" : "top",
     low: LOW_BATTERY[phone] === "dialog" ? "middle" : "top",
     toast: "bottom",
