@@ -1,0 +1,148 @@
+:root { color-scheme: light; --accent: #00796b; --ink: #212121; --soft: #616161; --line: #d0d0d0; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #e8e8e8; color: var(--ink); font: 16px/1.4 Roboto, Phone, Arial, sans-serif; }
+h1, h2, p { margin: 0; }
+svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
+svg path { fill: currentColor; }
+
+button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+@media (hover: hover) { button:hover { background: rgb(0 0 0 / .07); } }
+button, select, input { touch-action: manipulation; }
+.touch .mouseOnly { display: none; }
+button:disabled { opacity: .35; cursor: default; background: none; }
+button.icon { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+button.text { color: var(--accent); font-weight: 500; }
+button.main { padding: 0 24px; min-height: 48px; background: var(--accent); color: #fff; font-weight: 500; }
+@media (hover: hover) { button.main:hover { background: #00695c; } }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+/* Top bar, and the bar that replaces it while photos are selected */
+#top, #selection { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; min-height: 56px; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--line); }
+#top h1 { margin-right: auto; font-size: 20px; font-weight: 500; }
+.tools { display: flex; flex-wrap: wrap; }
+#selection { display: none; background: var(--accent); color: #fff; }
+#selection strong { margin: 0 auto 0 8px; font-weight: 500; }
+#selection :focus-visible { outline-color: #fff; }
+.selecting #selection { display: flex; }
+.selecting #top, .empty .whenFull { display: none; }
+#top .main { margin: 0 8px; min-height: 40px; padding: 0 16px 0 12px; }
+
+#progress { position: fixed; top: 56px; left: 0; z-index: 3; width: 100%; height: 4px; border: 0; background: none; appearance: none; }
+#progress::-webkit-progress-bar { background: none; }
+#progress::-webkit-progress-value { background: var(--accent); }
+#progress::-moz-progress-bar { background: var(--accent); }
+
+/* Settings stay open beside the photos, so changes show at once */
+#settings { position: fixed; z-index: 4; inset: 56px 0 0 auto; width: 320px; height: auto; max-height: none; overflow-y: auto; padding: 0 16px 24px; border: 0; border-left: 1px solid var(--line); background: #fff; color: inherit; }
+#settings > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; margin-right: -8px; padding: 8px 0; background: #fff; }
+#settings h2 { margin-right: auto; font-size: 18px; font-weight: 500; }
+#settings h3 { margin: 0; padding: 14px 0 2px; font-size: 14px; font-weight: 500; color: var(--accent); }
+#settings section + section { margin-top: 10px; border-top: 1px solid var(--line); }
+#settings label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+#settings #eras label { min-height: 36px; }
+#settings small { flex-basis: 100%; order: 3; margin-top: -4px; color: var(--soft); }
+#settings .range { flex-wrap: wrap; gap: 0 12px; padding: 6px 0; }
+#settings .range:has(:disabled) { opacity: .45; }
+#settings input[type=range] { width: 100%; height: 28px; margin: 0; }
+#settings select { min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background: #fff; color: inherit; font: inherit; }
+#settings input[type=checkbox] { width: 22px; height: 22px; }
+/* The same menus in every browser */
+select, #settings select { appearance: none; -webkit-appearance: none; color: inherit; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 15.4-6-6L7.4 8l4.6 4.6L16.6 8 18 9.4z'/%3E%3C/svg%3E") no-repeat right 4px center / 22px; padding-right: 32px; }
+input { accent-color: var(--accent); }
+
+main { max-width: 1400px; margin: 0 auto; padding: 0 16px 48px; }
+@media (min-width: 901px) { .settingsOpen main { max-width: none; margin-right: 320px; } }
+#status:empty { display: none; }
+#status { padding-top: 16px; }
+
+/* Before any photo is added */
+#start { display: none; align-items: center; justify-content: center; gap: 72px; min-height: calc(100vh - 60px); padding: 24px 0; }
+.empty #start { display: flex; }
+#start > div { max-width: 380px; }
+#start .lead { font-size: 32px; line-height: 1.2; }
+#start .main { margin: 24px 0 16px; }
+#start p:last-child { color: var(--soft); }
+#start img { width: auto; height: min(640px, calc(100vh - 110px)); }
+.dropping main { outline: 4px solid var(--accent); outline-offset: -4px; }
+
+/* Photos, grouped by phone */
+.phone > header { display: flex; align-items: center; gap: 8px; padding: 8px 0 6px; }
+.model { min-height: 44px; margin-left: -4px; padding: 0 32px 0 4px; border: 0; color: inherit; font: inherit; font-size: 18px; font-weight: 500; cursor: pointer; }
+.model:hover { background-color: rgb(0 0 0 / .07); }
+.detail { margin-left: auto; color: var(--soft); }
+/* Phones with one photo sit side by side */
+#phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; align-items: start; }
+.phone { grid-column: 1 / -1; min-width: 0; }
+.single { grid-column: auto; }
+.single .grid { grid-template-columns: 1fr; }
+.single > header { flex-wrap: wrap; gap: 0; }
+.single .model { flex: 1; min-width: 0; font-size: 16px; }
+.single .change { width: 44px; padding: 0; justify-content: center; }
+.single .change span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.single .detail { width: 100%; margin: 0 0 2px; font-size: 14px; }
+.change svg { width: 20px; height: 20px; }
+#arrange { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 44px; margin-top: 12px; color: var(--soft); }
+#summary { margin-right: 8px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; align-items: start; }
+.tile { position: relative; background: #fff; }
+.open { display: block; width: 100%; padding: 0; }
+.open img { display: block; width: 100%; min-height: 120px; }
+.open img:not([src]) { aspect-ratio: 1080 / 2200; background: #d6d6d6; }
+.busy .open img { opacity: .55; transition: opacity .15s .15s; }
+.pick { position: absolute; top: 24px; left: 0; padding: 10px; cursor: pointer; } /* easy to hit with a finger */
+.check { display: block; width: 24px; height: 24px; margin: 0; cursor: pointer; }
+.actions { display: flex; align-items: center; padding-left: 10px; border-top: 1px solid var(--line); }
+.time { margin-right: auto; }
+.actions .icon { width: 38px; }
+.actions svg { width: 21px; height: 21px; }
+.selected { outline: 4px solid var(--accent); }
+.dragged { opacity: .4; }
+.before { box-shadow: -8px 0 0 -2px var(--accent); }
+.after { box-shadow: 8px 0 0 -2px var(--accent); }
+
+#viewer { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: #111; color: #fff; }
+#viewer[open] { display: flex; flex-direction: column; }
+@media (hover: hover) { #viewer button:hover:enabled { background: rgb(255 255 255 / .15); } }
+#tip { padding: 8px 16px; text-align: center; }
+#viewer :focus-visible { outline-color: #fff; }
+.viewTop { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 8px 0 16px; }
+#stage { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 0; }
+#large { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 100px); max-height: 100%; object-fit: contain; }
+#viewer .tools { justify-content: center; padding: 6px; }
+
+@media (max-width: 1000px) and (min-width: 701px) {
+  #top .tools button:not(.main) { padding: 0 8px; }
+  #top .settingsButton span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* On a phone the buttons sit at the bottom, within reach, with their names */
+@media (max-width: 700px) {
+  body:not(.empty) { padding-bottom: 72px; }
+  main { padding: 0 8px 32px; }
+  #top, #selection { padding: 0 4px 0 12px; }
+  #top .tools, #selection .tools { position: fixed; inset: auto 0 0; z-index: 3; flex-wrap: nowrap; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); background: #fff; color: var(--ink); border-top: 1px solid var(--line); }
+  #selection .tools { background: var(--accent); color: #fff; }
+  #top .tools button, #selection .tools button { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 56px; margin: 0; padding: 2px; font-size: 12px; line-height: 1.2; }
+  #top .tools .main { background: none; color: var(--accent); }
+  #settings { width: 100%; border: 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .settingsOpen { overflow: hidden; }
+  #settings label { min-height: 48px; }
+  #settings input[type=range] { height: 40px; }
+  .actions { padding-left: 8px; }
+  .actions .icon { width: 44px; min-height: 44px; }
+  .actions .icon:nth-of-type(2) { display: none; } /* "own phone" is in the full view */
+  .viewTop { padding-top: env(safe-area-inset-top); }
+  #stage { position: relative; }
+  #large { max-width: 100%; }
+  #previous, #next { display: none; } /* swipe */
+  #phones { grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .phone:not(.single) .grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .phone > header { flex-wrap: wrap; gap: 0 4px; }
+  .detail { width: 100%; margin: 0 0 6px; font-size: 14px; }
+  #start { flex-direction: column; gap: 32px; }
+  #start .lead { font-size: 26px; }
+  #start img { height: auto; width: min(260px, 70vw); }
+  #viewer .tools { display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  #viewer .tools button { flex-direction: column; justify-content: center; gap: 0; min-height: 52px; padding: 2px; font-size: 13px; }
+}

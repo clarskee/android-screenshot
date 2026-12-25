@@ -1,0 +1,1753 @@
+"use strict";
+
+// Layout is in units: the screen is 922 units wide, measured from a real screenshot.
+const OUT_W = 1080, U = OUT_W / 922;
+const STATUS_H = Math.round(77 * U), NAV_H = Math.round(123 * U), SCREEN_H = Math.round(2048 * U);
+const PX = 0.7477;                      // one Samsung icon pixel (3x density) in units
+const ICON_TOP = 31.5, MID = 48.5;
+
+const THEMES = {
+  light: { bg: "#ffffff", clock: "#0f0f0f", icon: "#484848", nav: "#8c8c8c" },
+  dark: { bg: "#000000", clock: "#f5f5f5", icon: "#e1e1e1", nav: "#aaaaaa" },
+};
+
+// ---------- phones and moments ----------
+// A phone keeps its model, carrier, notifications, font and theme. Each screenshot adds a "step": how much
+// time passed since the previous one and what happened meanwhile. describe() replays the steps
+// in order, so moving a screenshot changes its time, battery and messages to match.
+
+const int = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = list => list[int(0, list.length - 1)];
+const chance = p => Math.random() < p;
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const pad = n => String(n).padStart(2, "0");
+
+function sample(list, n) {
+  const pool = [...list];
+  return Array.from({ length: n }, () => pool.splice(int(0, pool.length - 1), 1)[0]);
+}
+
+// A moment from the time this phone was in use.
+// Facebook's Mother's Day flower, "Thankful", came on 5 May 2016 and stayed on the posts that got it.
+const FLOWER_FROM = new Date(2016, 4, 5);
+
+function randomStart(phone) {
+  const [from, to] = [PHONES[phone].from, PHONES[phone].to].map(day => new Date(`${day}T12:00`).getTime());
+  const date = new Date(int(from, to));
+  date.setHours(int(0, 23), int(0, 59), 0, 0);
+  return { time: date.getTime(), battery: int(12, 100) };
+}
+
+function randomPhone(eras, avoid) {
+  const allowed = ERAS.map(([id]) => id).filter(id => eras.includes(id));
+  const models = era => Object.keys(PHONES).filter(id => PHONES[id].era === era && id !== avoid);
+  const choices = (allowed.length ? allowed : ERAS.map(([id]) => id)).filter(era => models(era).length);
+  return choices.length ? pick(models(pick(choices))) : avoid;
+}
+
+const CARRIERS = ["Play", "Orange", "Plus", "T-Mobile"];
+
+function randomProfile(eras, id = randomPhone(eras)) {
+  const phone = PHONES[id];
+  if (phone.oneui) return { phone: id, font: "Phone", ...oneUiProfile(id) };
+  const extras = [];
+  if (chance(0.45)) extras.push(pick(["silent", "vibrate"]));
+  if (chance(0.3)) extras.push("alarm");
+  if (chance(0.25)) extras.push("bluetooth");
+  // Samsung and LG put NFC to the right of Bluetooth, Huawei to the left.
+  if (ICONS[phone.icons].nfc && chance(0.4)) extras.splice(phone.icons === "hw10" || !extras.includes("bluetooth") ? extras.length : -1, 0, "nfc");
+  const [carrier, carrier2] = sample(CARRIERS, 2);
+  const apps = sample(phone.apps || [], Math.min((phone.apps || []).length, int(0, 2)));
+  const start = randomStart(id);
+  const special = appsFor(start.time);
+  if (phone.sdcard && chance(0.3)) special.push("sdcard");
+  const tethered = Boolean(ICONS[phone.icons].usb) && chance(0.12); // sharing its internet over USB, so also charging
+  if (tethered) special.push("usb");
+  const others = sample([...new Set([...phone.notifications, ...apps])], int(0, 4));
+  const notifications = sample([...special, ...others], special.length + others.length);
+  return {
+    phone: id,
+    font: phone.fonts ? pick(phone.fonts) : phone.font || "Phone",
+    start,
+    drain: tethered ? -0.15 : 0.06 + Math.random() * 0.08,
+    tethered,
+    showPercent: Boolean(phone.percent) && chance(0.75),
+    dark: chance(0.5),
+    signal: int(1, 4),
+    wifiOn: phone.wifiOnly || chance(0.7),
+    stayHomeRoll: Math.random() * 100,
+    stayHomeCarrier: pick(["PLAY", "T-Mobile", "Plus"]), // the networks reported to have shown it
+    wifi: int(1, 4),
+    network: pick(phone.networks),
+    extras,
+    carrier,
+    carrier2,
+    secondSignal: phone.dual ? int(1, 4) : 0,
+    notifications,
+  };
+}
+
+// Pou came out in August 2012. Pokemon GO's status bar icons are from its 2017 and 2019 versions.
+function appsFor(time) {
+  const apps = [], from = (...date) => time >= new Date(...date);
+  if (from(2012, 7, 25) && chance(0.35)) apps.push(pick(["pou_food", "pou_health", "pou_soap", "pou_light_on", "pou_light_off"]));
+  if (from(2017, 5, 5) && !from(2021, 0) && chance(0.35)) apps.push(from(2019, 0) ? "pokemon_go_2019" : "pokemon_go_2017");
+  return apps;
+}
+
+function oneUiProfile(id) {
+  const start = randomStart(id);
+  const network = pick(["lte", "lte", "lte_plus", "4g", "4g", "4g_plus", "5g", "h_plus", "h", "3g", "e"]);
+  const extras = [];
+  if (chance(0.3)) extras.push("alarm");
+  if (chance(0.4)) extras.push("nfc");
+  if (chance(0.25)) extras.push("bluetooth");
+  if (chance(0.15)) extras.push("location");
+  if (chance(0.45)) extras.push(pick(["silent", "vibrate"]));
+  return {
+    start,
+    drain: 0.06 + Math.random() * 0.08, // percent per minute
+    showPercent: chance(0.5),
+    dark: chance(0.5),
+    signal: int(1, 4),
+    wifiOn: chance(0.75),
+    wifi: int(1, 4),
+    network,
+    volte: /lte|4g|5g/.test(network) && chance(0.85) ? pick(["volte", "volte1", "volte2"]) : null,
+    extras,
+    temperature: int(-9, 34),
+    notifications: sample([...Object.keys(NOTIFICATIONS).filter(name => name !== "x"), "temperature", "temperature"], int(2, 6))
+      .filter((name, i, all) => all.indexOf(name) === i).concat(appsFor(start.time)).slice(-6),
+    more: chance(0.7),
+  };
+}
+
+const MESSAGES = [
+  "siema", "co robisz?", "ej", "jesteś?", "gdzie jesteś", "oddzwoń", "pożycz 50 zł", "idziesz na piwo?",
+  "haha", "kiedy oddasz kasę", "ale jaja", "śpisz?", "no i co", "wyślij to zdjęcie", "mecz dzisiaj oglądasz?",
+  "zadzwoń jak będziesz mógł", "kup chleb jak będziesz wracał", "masz ładowarkę?", "jutro o której?",
+  "sprzedajesz jeszcze tego golfa?", "wbijaj na grilla", "co tam słychać", "będę za 5 min", "czemu nie odpisujesz",
+];
+// Group chats show who wrote it: "Seba: siema".
+const GROUP_NAMES = [
+  "Seba", "Mati", "Kuba", "Młody", "Gruby", "Łysy", "Rudy", "Bartek", "Daro", "Krzychu", "Wujek Andrzej",
+  "Karolina", "Ola", "Natalia", "Kinga", "Patryk", "Adrian", "Siwy", "Mama", "Paweł", "Zuza", "Misiek",
+];
+const GROUP_MESSAGES = [
+  ...MESSAGES, "kto dzisiaj wbija?", "ile osób będzie?", "kto ma auto?", "zrzutka po 20 zł", "kto dodał Mariusza",
+  "gdzie wy jesteście", "ja odpadam", "kto kieruje?", "niech ktoś odpisze", "zmieńcie nazwę grupy",
+];
+
+// The "ministranci" group: an altar boy, then the priest.
+const ALTAR_BOYS = ["Kuba", "Kacper", "Szymon", "Filip", "Wiktor", "Bartek", "Mateusz", "Oskar", "Dawid", "Igor", "Maciek", "Patryk"];
+const PRIESTS = ["Andrzej", "Marek", "Krzysztof", "Tadeusz", "Zbigniew", "Piotr", "Jan", "Kazimierz", "Ryszard", "Jerzy"];
+const altarText = ({ boy, priest }, second) => second ? `Ksiadz ${priest}: chlopcy kultury troche` : `${boy}: lubie dupe`;
+
+const EMOJI_ENDINGS = ["😂", "😂😂", "❤", "😍", "😭", "😎", "😡", "👍", "🔥", "🙈", "💩", "🎉", "😘", "😉", "😜", "💪", "🍺", "😁", "🙏",
+  "👌", "🤔", "🙄", "🤣", "🤣🤣", "🤦", "🥺", "🥳", "🫠"];
+const CAPTIONS = [
+  ["", "Oznacz kumpla"], ["", "Kto pamięta?"], ["", "Udostępnij jeśli też tak masz"], ["", "Prawda czy nie?"], ["", "Tak było"],
+  ["", "Oznacz kogoś kto tak robi"], ["", "Poniedziałek"], ["", "Klasyk"], ["📦 ", "SKLEP link w komentarzu"], ["", "Lajk jeśli się zgadzasz"],
+];
+const lastEmoji = (list, set, roll) => {
+  const known = list.filter(text => [...text].every(char => EMOJI.sets[set]?.[char]));
+  return known.length ? known[Math.floor(roll * known.length)] : "";
+};
+
+const AVATAR_IDS = Object.fromEntries(Object.entries(AVATARS)
+  .map(([category, list]) => [category, list.map((_, i) => `${category}/${i}`)]));
+
+function randomAvatar(group) {
+  // A group picture is never a single person's face.
+  const people = ["person", "phoneCall", "historical", "footballer"];
+  if (!group && chance(0.06)) return "phoneCall/0";
+  const categories = Object.keys(AVATARS).filter(name => name !== "phoneCall" && name !== "church" && (!group || !people.includes(name)));
+  return pick(AVATAR_IDS[pick(categories)]);
+}
+
+function randomGap() {
+  const roll = Math.random();
+  return roll < 0.65 ? int(1, 9) : roll < 0.9 ? int(10, 50) : int(60, 240);
+}
+
+// The parts of a step that "Reroll" may change without disturbing later screenshots.
+function randomEvents() {
+  return {
+    second: int(0, 59),
+    signalShift: int(-1, 1),
+    wifiShift: int(-1, 1),
+    activity: pick(["in", "out", "inout", "no_inout"]),
+    messageRoll: Math.random() * 100, // a message arrives when this is below the chosen chance
+    sameChat: chance(0.65),
+    readRoll: Math.random(),
+    extraUnread: chance(0.7) ? 1 : int(2, 4),
+    chat: {
+      groupRoll: Math.random() * 100,
+      frenchRoll: Math.random() * 100,
+      avatar: randomAvatar(false),
+      groupAvatar: randomAvatar(true),
+      altar: { roll: Math.random() * 100, boy: pick(ALTAR_BOYS), priest: pick(PRIESTS), second: chance(0.5), avatar: pick(AVATAR_IDS.church) },
+      left: chance(0.25),
+      height: 0.08 + Math.random() * 0.7,
+    },
+    text: pick(MESSAGES),
+    pickUpRoll: Math.random(),
+    flowerRoll: Math.random() * 100,
+    scroll: Math.random(), // how far a long operator name has scrolled
+    groupText: `${pick(GROUP_NAMES)}: ${pick(GROUP_MESSAGES)}`,
+    emojiRoll: Math.random(), // below 0.45: the message ends with an emoji
+    emojiPick: Math.random(),
+    facebookRoll: Math.random() * 100,
+    facebook: {
+      caption: pick(CAPTIONS),
+      emojiPick: Math.random(),
+      reactions: ["like", ...sample(["love", "haha", "haha", "wow", "sad", "angry"], 2).filter((name, i, all) => all.indexOf(name) === i)],
+      count: chance(0.7) ? int(12, 990) : `${int(1, 48)},${int(1, 9)} tys.`,
+      comments: int(2, 340),
+      shares: int(1, 120),
+      mine: chance(0.55) ? pick(["haha", "haha", "like", "love", "wow"]) : null,
+    },
+  };
+}
+
+function randomStep() {
+  const gap = randomGap(); // minutes
+  return {
+    gap,
+    charge: gap >= 30 && chance(0.25) ? int(10, 45) : 0,
+    switchWifi: gap >= 20 && chance(0.3),
+    rescue: int(25, 60), // charged by this much if the battery would have died
+    ...randomEvents(),
+  };
+}
+
+// altar: the screenshot where the "ministranci" group starts. With more than one screenshot
+// the boy's message is on that one and the priest's on the next.
+function describe(profile, steps, settings, altar = -1) {
+  const phone = PHONES[profile.phone];
+  let { time, battery } = profile.start;
+  let { wifiOn } = profile;
+  let chat = null, found = -1;
+  const views = steps.map((step, i) => {
+    time += step.gap * 60000;
+    battery = Math.min(100, battery - step.gap * profile.drain + step.charge);
+    if (battery < 4) battery = step.rescue;
+    if (step.switchWifi && !phone.wifiOnly) wifiOn = !wifiOn;
+
+    let message = null;
+    const reply = steps.length > 1 && i === altar + 1;
+    if (altar >= 0 && (i === altar || reply)) {
+      const { altar: talk, left, height, frenchRoll } = steps[altar].chat;
+      chat = { group: true, avatar: talk.avatar, french: frenchRoll < settings.frenchChance, left, height, unread: reply ? 2 : 1 };
+      message = altarText(talk, reply || (steps.length === 1 && talk.second));
+    } else if (settings.messages && phone.chat !== false && step.messageRoll < settings.messageChance) {
+      if (chat && step.sameChat) {
+        chat = { ...chat, unread: chat.unread + step.extraUnread };
+      } else {
+        const group = step.chat.groupRoll < settings.groupChance;
+        if (group && found < 0 && step.chat.altar.roll < settings.altarChance) found = i;
+        chat = {
+          group,
+          avatar: group ? step.chat.groupAvatar : step.chat.avatar,
+          french: step.chat.frenchRoll < settings.frenchChance,
+          left: step.chat.left,
+          height: step.chat.height,
+          unread: 1,
+        };
+      }
+      message = chat.group ? step.groupText : step.text;
+      const ending = step.emojiRoll < 0.45 && lastEmoji(EMOJI_ENDINGS, phone.emoji, step.emojiPick);
+      if (chat.avatar === "phoneCall/0" && step.pickUpRoll < 0.9) message = "odbierz";
+      else if (ending) message += ` ${ending}`;
+    } else if (chat && step.readRoll < (step.gap >= 10 ? 0.75 : 0.4)) {
+      chat = null; // read it
+    }
+
+    const date = new Date(time + step.second * 1000);
+    // This photo viewer looked like this from the start of reactions until about 2019.
+    const post = date >= FACEBOOK_FROM && date < FACEBOOK_TO && step.facebookRoll < settings.facebookChance && step.facebook;
+    const [before, caption] = post ? post.caption : [];
+    const first = post && lastEmoji([before.trim()], phone.emoji, 0);
+    return {
+      time: date.getTime(),
+      hour: date.getHours(),
+      minute: date.getMinutes(),
+      battery: Math.round(battery),
+      charging: (step.charge > 0 || Boolean(profile.tethered)) && battery < 99,
+      facebook: post && {
+        ...post,
+        reactions: date >= FLOWER_FROM && step.flowerRoll < settings.flowerChance
+          ? [post.reactions[0], "thankful", ...post.reactions.slice(1, 2)] : post.reactions,
+        caption: `${first ? `${first} ` : ""}${caption}${before ? "" : ` ${lastEmoji(["😂", "😂😂", "👍", "🔥", "😜", "😍", "🙈", "😭"], phone.emoji, post.emojiPick)}`}`,
+      },
+      signal: clamp(profile.signal + step.signalShift, 1, 4),
+      wifi: wifiOn ? clamp(profile.wifi + step.wifiShift, 1, 4) : 0,
+      activity: step.activity,
+      ...(phone.stayHome && profile.stayHomeRoll < settings.stayHomeChance
+        ? { carrier: `${profile.stayHomeCarrier} #ZostanWDomu` } : {}),
+      scroll: step.scroll,
+      chat: chat && { ...chat, message },
+    };
+  });
+  return altar < 0 && found >= 0 ? describe(profile, steps, settings, Math.max(0, Math.min(found, steps.length - 2))) : views;
+}
+
+const FACEBOOK_FROM = new Date(2016, 2, 1), FACEBOOK_TO = new Date(2020, 0, 1);
+
+// Each phone names its screenshots the way its own software did.
+function fileName({ time, phone, facebook }) {
+  const d = new Date(time), day = [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())];
+  const clock = [pad(d.getHours()), pad(d.getMinutes()), pad(d.getSeconds())];
+  const style = PHONES[phone].file, dashes = [...day, ...clock].join("-");
+  if (style === "dashes") return `Screenshot_${dashes}.jpg`;
+  if (style === "miui") return `Screenshot_${dashes}-${String(time / 1000 % 997 | 0).padStart(3, "0")}_com.${facebook ? "facebook.katana" : "miui.gallery"}.jpg`;
+  if (style === "compact") return `Screenshot_${day.join("")}-${clock.join("")}.jpg`;
+  if (phone === "p40lite") return `Screenshot_${day.join("")}_${clock.join("")}_com.android.gallery3d.jpg`;
+  return `Screenshot_${day.join("")}_${clock.join("")}_${facebook ? "Facebook" : "Gallery"}.jpg`;
+}
+
+// ---------- drawing ----------
+
+const touch = matchMedia("(pointer: coarse)").matches;
+// iPads say they are Macs, but Macs have no touch screen.
+const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const canShare = (() => {
+  try {
+    return navigator.canShare({ files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] });
+  } catch {
+    return false;
+  }
+})();
+const images = new Map();
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not read image"));
+    img.src = src;
+  });
+}
+
+async function loadAssets() {
+  const font = new FontFace("Phone", `url(${FONT})`, { weight: "100 900", stretch: "75% 100%" });
+  const others = [["Droid", "Droid", "400"], ["Droid", "DroidBold", "700"], ["Choco", "Choco", "400"], ["Cool", "Cool", "400"], ["Rosemary", "Rosemary", "400"], ["Condensed", "Condensed", "400"], ["Google", "Google", "500"]]
+    .map(([family, file, weight]) => new FontFace(family, `url(${PHONE_FONTS[file]})`, { weight }));
+  for (const face of await Promise.all([font, ...others].map(face => face.load()))) document.fonts.add(face);
+  await Promise.all([...Object.values(SYSTEM), ...Object.values(NOTIFICATIONS), ...Object.values(ICONS).flatMap(set => Object.values(set))]
+    .map(async asset => images.set(asset, await loadImage(asset.src))));
+}
+
+function newCanvas(w, h) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  return [canvas, ctx];
+}
+
+// Draws an asset (or its trimmed box) in one flat colour, keeping its transparency.
+function drawIcon(ctx, asset, x, y, w, h, color, alpha = 1) {
+  const img = images.get(asset);
+  const [bx, by, bw, bh] = asset.box || [0, 0, asset.w, asset.h];
+  const k = img.naturalWidth / asset.w;
+  const left = Math.floor(x * U), top = Math.floor(y * U);
+  const [tile, t] = newCanvas(Math.ceil(w * U) + 2, Math.ceil(h * U) + 2);
+  t.drawImage(img, bx * k, by * k, bw * k, bh * k, x * U - left, y * U - top, w * U, h * U);
+  t.globalCompositeOperation = "source-in";
+  t.fillStyle = color;
+  t.fillRect(0, 0, tile.width, tile.height);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(tile, left, top);
+  ctx.globalAlpha = 1;
+}
+
+function drawText(ctx, text, x, y, font, size, color, align) {
+  ctx.font = `${font} ${size * U}px Phone`;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.fillText(text, x * U, y * U);
+  return ctx.measureText(text).width / U;
+}
+
+function drawBattery(ctx, right, level, color) {
+  const w = 24 * PX, x = right - w;
+  const icon = (name, alpha) =>
+    drawIcon(ctx, SYSTEM[name], x, ICON_TOP, w, 42 * PX, color, alpha);
+  // Same steps as Samsung's own battery drawable: cap, middle (15-95%), base.
+  icon("battery_top", level >= 96 ? 1 : 0.4);
+  icon("battery_bottom", 1);
+  const l = Math.round(x * U), r = Math.round(right * U);
+  const top = Math.round((ICON_TOP + 10 * PX) * U), bottom = Math.round((ICON_TOP + 33 * PX) * U);
+  const fill = Math.min(1, Math.max(0, (level - 15) / 80));
+  const split = bottom - Math.round((bottom - top) * fill);
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.4;
+  ctx.fillRect(l, top, r - l, split - top);
+  ctx.globalAlpha = 1;
+  ctx.fillRect(l, split, r - l, bottom - split);
+  return x;
+}
+
+function wrap(measure, text, width) {
+  const lines = [];
+  for (const word of text.split(" ")) {
+    const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines.length && measure(longer) <= width) lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+// Draws a stretchable picture (Android's 9-patch): only the pixels from x1 to x2 and y1 to y2 stretch.
+function drawPatch(ctx, asset, [x1, x2, y1, y2], x, y, w, h, k) {
+  const img = images.get(asset), iw = img.naturalWidth, ih = img.naturalHeight, s = asset.w / iw * k;
+  const xs = [[0, x1, x, x1 * s], [x1, x2 - x1, x + x1 * s, w - (iw - x2 + x1) * s], [x2, iw - x2, x + w - (iw - x2) * s, (iw - x2) * s]];
+  const ys = [[0, y1, y, y1 * s], [y1, y2 - y1, y + y1 * s, h - (ih - y2 + y1) * s], [y2, ih - y2, y + h - (ih - y2) * s, (ih - y2) * s]];
+  const cut = list => list.map(([from, size, to, long]) => [from, size, Math.round(to), Math.round(to + long) - Math.round(to)]);
+  for (const [sx, sw, dx, dw] of cut(xs)) for (const [sy, sh, dy, dh] of cut(ys)) {
+    if (dw > 0 && dh > 0) ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+  }
+}
+
+function shorten(measure, text, width) {
+  if (measure(text) <= width) return text;
+  let chars = [...text];
+  while (chars.length && measure(`${chars.join("").trimEnd()}…`) > width) chars = chars.slice(0, -1);
+  return `${chars.join("").trimEnd()}…`;
+}
+
+// The redesigned Messenger reached everyone on 13 November 2013.
+const NEW_MESSENGER = new Date(2013, 10, 13);
+
+// Messenger chat head, in dp from Facebook's own layouts: a 63 dp picture in a 78 dp box that
+// hangs 15 dp over the edge of the screen. Checked against screenshots from 2013, 2016 and 2020.
+function drawChat(ctx, view, top, room) {
+  const { chat } = view, k = OUT_W / (PHONES[view.phone].wide || 360), old = view.time < NEW_MESSENGER;
+  const side = chat.left ? -1 : 1, radius = 31.5 * k;
+  const x = chat.left ? 24 * k : OUT_W - 24 * k;
+  const y = top + Math.max(39 * k, Math.min(room - 39 * k, room * chat.height));
+
+  const shadow = on => {
+    ctx.shadowColor = on ? "rgba(0,0,0,.45)" : "transparent";
+    ctx.shadowBlur = on ? 3.8 * k : 0;
+    ctx.shadowOffsetY = on ? 1.5 * k : 0;
+  };
+  const circle = (cx, cy, r) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  };
+
+  ctx.save();
+  if (chat.message && old) {
+    // One bold line, at most 180 dp wide with its edges.
+    const size = 15 * k, { bubble, bubbleLeft } = ICONS.chat2013, near = 15.5 * k, far = 23 * k; // far: the side with the arrow
+    ctx.font = `700 ${size}px ${view.font}`;
+    ctx.textAlign = "left";
+    const measure = line => richText(ctx, view, line, size);
+    const text = shorten(measure, chat.message, 180 * k - near - far), w = measure(text) + near + far, h = bubble.h * k;
+    const left = chat.left ? 58 * k : OUT_W - 58 * k - w, bubbleTop = y - 18 * k;
+    drawPatch(ctx, chat.left ? bubbleLeft : bubble, chat.left ? [28, 65, 9, 62] : [13, 50, 9, 62], left, bubbleTop, w, h, k);
+    ctx.fillStyle = "#fff";
+    ctx.shadowColor = "#000";
+    ctx.shadowBlur = 0.25 * k;
+    ctx.shadowOffsetY = -1;
+    richText(ctx, view, text, size, left + (chat.left ? far : near), bubbleTop + 7 * k + size * 1.056, "#fff");
+    shadow(false);
+  } else if (chat.message) {
+    const size = 16 * k, line = 18.7 * k;
+    ctx.font = `400 ${size}px ${view.font}`;
+    ctx.textAlign = "left";
+    const measure = text => richText(ctx, view, text, size), wide = 190 * k;
+    let lines = wrap(measure, chat.message, wide);
+    if (lines.length > 2) lines = [lines[0], lines.slice(1).join(" ")];
+    lines = lines.map(text => shorten(measure, text, wide));
+    const w = Math.max(...lines.map(measure)) + 18.3 * k;
+    const h = lines.length * line + 16.4 * k, r = 2.3 * k;
+    const near = x - side * (radius + 14 * k); // bubble edge facing the avatar
+    const left = chat.left ? near : near - w, bubbleTop = y - 1.1 * k - h / 2;
+    const arrow = [[0, -10.3], [5.7, -4.2], [0, 1.9]].map(([dx, dy]) => [near + side * dx * k, y + dy * k]);
+    shadow(true);
+    const blue = ctx.createLinearGradient(0, bubbleTop, 0, bubbleTop + h);
+    blue.addColorStop(0, "#0084ff");
+    blue.addColorStop(1, "#007df2");
+    ctx.fillStyle = blue;
+    ctx.beginPath();
+    ctx.moveTo(left + r, bubbleTop);
+    ctx.arcTo(left + w, bubbleTop, left + w, bubbleTop + h, r);
+    if (!chat.left) for (const point of arrow) ctx.lineTo(...point);
+    ctx.arcTo(left + w, bubbleTop + h, left, bubbleTop + h, r);
+    ctx.arcTo(left, bubbleTop + h, left, bubbleTop, r);
+    if (chat.left) for (const point of arrow.reverse()) ctx.lineTo(...point);
+    ctx.arcTo(left, bubbleTop, left + w, bubbleTop, r);
+    ctx.closePath();
+    ctx.fill();
+    shadow(false);
+    ctx.fillStyle = "#fff";
+    lines.forEach((text, i) => richText(ctx, view, text, size, left + 9.15 * k, bubbleTop + 23.6 * k + i * line, "#fff"));
+  }
+
+  shadow(!old); // the old one has its shadow in the picture
+  ctx.fillStyle = "#fff";
+  circle(x, y, radius);
+  ctx.fill();
+  shadow(false);
+  ctx.save();
+  circle(x, y, radius);
+  ctx.clip();
+  ctx.drawImage(images.get(chat.avatar), x - radius, y - radius, radius * 2, radius * 2);
+  if (chat.french) {
+    // Three equal stripes; colours and strength worked out from Facebook's own filtered picture.
+    ["rgba(32,81,213,.655)", "rgba(255,255,255,.5)", "rgba(255,40,37,.655)"].forEach((color, i) => {
+      const from = Math.round(x - radius + radius * 2 / 3 * i), to = Math.round(x - radius + radius * 2 / 3 * (i + 1));
+      ctx.fillStyle = color;
+      ctx.fillRect(from, y - radius, to - from, radius * 2);
+    });
+  }
+  ctx.restore();
+
+  ctx.textAlign = "center";
+  if (old) {
+    const { overlay, badge } = ICONS.chat2013, size = 11.5 * k;
+    ctx.drawImage(images.get(overlay), x - 39 * k, y - 39 * k, 78 * k, 78 * k);
+    ctx.font = `700 ${size}px Phone`;
+    const w = Math.max(badge.w * k, ctx.measureText(chat.unread).width + 11 * k);
+    const left = chat.left ? x + 31 * k - w : x - 31 * k;
+    drawPatch(ctx, badge, [15, 23, 10, 35], left, y - 33 * k, w, badge.h * k, k);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(chat.unread, left + w / 2, y - 33 * k + badge.h * k / 2 + size * 0.342);
+  } else {
+    ctx.fillStyle = "#f43d32";
+    circle(x - side * 22 * k, y - 24 * k, 9 * k);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = `700 ${12 * k}px Phone`;
+    ctx.fillText(chat.unread, x - side * 22 * k, y - 19.8 * k);
+  }
+  ctx.restore();
+}
+
+function drawStatusBar(ctx, phone, theme) {
+  // Right side, from the battery leftwards.
+  let x = drawBattery(ctx, 882, phone.battery, theme.icon);
+  if (phone.showPercent) {
+    x -= 5;
+    x -= drawText(ctx, `${phone.battery}%`, x, 58, "500", 25, theme.icon, "right");
+  }
+  x -= 7;
+  const system = (...names) => {
+    const w = SYSTEM[names[0]].w * PX;
+    x -= w;
+    for (const name of names) {
+      drawIcon(ctx, SYSTEM[name], x, ICON_TOP, w, 42 * PX, theme.icon);
+    }
+  };
+  system(`signal${phone.signal}`);
+  if (!phone.wifi) system(phone.network, `data_${phone.activity}`);
+  if (phone.volte) system(phone.volte);
+  if (phone.wifi) system(`wifi${phone.wifi}`, `wifi_${phone.activity}`);
+  for (const name of phone.extras) system(name);
+
+  // Left side: clock, notifications, "more" dot.
+  const time = `${pad(phone.hour)}:${pad(phone.minute)}`;
+  let center = 41 + drawText(ctx, time, 41, 61, "400", 34, theme.clock, "left") + 30;
+  // Notifications belong to the phone; only an unread chat adds its Messenger icon.
+  const notifications = phone.chat && !phone.notifications.includes("messenger")
+    ? ["messenger", ...phone.notifications]
+    : phone.notifications;
+  for (const name of notifications) {
+    if (name === "temperature") {
+      drawText(ctx, `${phone.temperature}°`, center, 57, "condensed 600", 23, theme.icon, "center");
+    } else {
+      const asset = NOTIFICATIONS[name] || ICONS.apps[name], [, , bw, bh] = asset.box || [0, 0, asset.w, asset.h];
+      const k = 26 / Math.max(bw, bh), w = bw * k, h = bh * k;
+      drawIcon(ctx, asset, center - w / 2, MID - h / 2, w, h, theme.icon);
+    }
+    center += 40;
+  }
+  if (phone.more) {
+    ctx.fillStyle = theme.icon;
+    ctx.beginPath();
+    ctx.arc(center * U, MID * U, 5 * U, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawScreenshot(photo, phone, theme, layout) {
+  const pw = photo.naturalWidth, ph = photo.naturalHeight;
+  let room = SCREEN_H - STATUS_H - NAV_H;
+  let scale = Math.min(OUT_W / pw, room / ph);
+  if (layout === "fit") {
+    scale = OUT_W / pw;
+    room = Math.max(1, Math.round(ph * scale));
+  }
+  const [canvas, ctx] = newCanvas(OUT_W, STATUS_H + room + NAV_H);
+  ctx.fillStyle = theme.bg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const w = Math.round(pw * scale), h = Math.round(ph * scale);
+  ctx.drawImage(photo, Math.round((OUT_W - w) / 2), STATUS_H + Math.round((room - h) / 2), w, h);
+
+  if (phone.chat) drawChat(ctx, phone, STATUS_H, room);
+  drawStatusBar(ctx, phone, theme);
+  const navY = (STATUS_H + room) / U + 60, size = 54;
+  for (const [name, x] of [["recent", 208], ["home", 466], ["back", 726]]) {
+    drawIcon(ctx, SYSTEM[name], x - size / 2, navY - size / 2, size, size, theme.nav);
+  }
+  return canvas;
+}
+
+// ---------- the other phones ----------
+
+const EXTRA_EMOJI = /([\u{1F300}-\u{1FAFF}\u2764])/u;
+const BATTERY_OUTLINE = "M3.5,2 v0 H1.33 C0.6,2 0,2.6 0,3.33 V13v5.67 C0,19.4 0.6,20 1.33,20 h9.33 C11.4,20 12,19.4 12,18.67 V13V3.33 C12,2.6 11.4,2 10.67,2 H8.5 V0 H3.5 z M2,18v-7V4h8v9v5H2L2,18z";
+
+// An icon keeps red, green and other real colours; only its white or grey parts are recoloured.
+const recoloured = new Map();
+function roundRect(path, x, y, w, h, r) { // Safari has its own only since version 16
+  r = Math.min(r, w / 2, h / 2);
+  path.moveTo(x + r, y);
+  path.arcTo(x + w, y, x + w, y + h, r);
+  path.arcTo(x + w, y + h, x, y + h, r);
+  path.arcTo(x, y + h, x, y, r);
+  path.arcTo(x, y, x + w, y, r);
+  path.closePath();
+}
+
+function recolour(asset, color, solid) { // solid: every colour becomes this one
+  if (!color) return images.get(asset);
+  const key = `${color} ${solid ? 1 : 0} ${asset.src.length} ${asset.src.slice(-90)}`;
+  if (!recoloured.has(key)) {
+    const img = images.get(asset), [tile, t] = newCanvas(img.naturalWidth, img.naturalHeight);
+    t.fillStyle = color;
+    t.fillRect(0, 0, 1, 1);
+    const [r, g, b] = t.getImageData(0, 0, 1, 1).data;
+    t.clearRect(0, 0, 1, 1);
+    t.drawImage(img, 0, 0);
+    const pixels = t.getImageData(0, 0, tile.width, tile.height), d = pixels.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!solid && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 60) continue;
+      d[i] = r; d[i + 1] = g; d[i + 2] = b;
+    }
+    t.putImageData(pixels, 0, 0);
+    recoloured.set(key, tile);
+  }
+  return recoloured.get(key);
+}
+
+const emojiKey = (set, char) => `emoji/${set}/${char}`;
+
+// Text with the phone's own emoji. Returns its width; draws only when x is given.
+function richText(ctx, view, text, size, x, y, color) {
+  let width = 0;
+  const set = PHONES[view.phone].emoji;
+  for (const part of text.split(EXTRA_EMOJI)) {
+    if (!part || part === "\ufe0f") continue;
+    const image = images.get(emojiKey(set, part));
+    if (image) {
+      if (x !== undefined) {
+        const s = size * 1.17;
+        if (EMOJI.mono.includes(set)) {
+          const [tile, t] = newCanvas(64, 64);
+          t.drawImage(image, 0, 0);
+          t.globalCompositeOperation = "source-in";
+          t.fillStyle = color;
+          t.fillRect(0, 0, 64, 64);
+          ctx.drawImage(tile, x + width, y - size * 0.95, s, s);
+        } else ctx.drawImage(image, x + width, y - size * 0.95, s, s);
+      }
+      width += size * 1.22;
+    } else {
+      if (x !== undefined) ctx.fillText(part, x + width, y);
+      width += ctx.measureText(part).width;
+    }
+  }
+  return width;
+}
+
+function drawPhoneBar(ctx, view, colors) {
+  const phone = PHONES[view.phone], k = OUT_W / phone.wide, set = ICONS[phone.icons];
+  const mid = (phone.mid || phone.bar / 2) * k, family = view.font;
+  const icon = colors.icon;
+  const note = phone.note, scales = phone.scale || {};
+  let x = OUT_W;
+  ctx.save();
+  if (phone.dim) { // these phones draw the whole bar slightly see-through
+    ctx.globalAlpha = phone.dim;
+  }
+
+  const put = (asset, left, tint = icon, center = mid, scale = 1) => {
+    const pad = (asset.pad || 0) / 2 * k * scale, w = asset.w * k * scale, h = asset.h * k * scale;
+    ctx.drawImage(recolour(asset, tint), left + pad, center - h / 2, w, h);
+  };
+  const width = asset => (asset.w + (asset.pad || 0)) * k;
+  const place = (asset, space, scale = 1) => {
+    x -= width(asset) * scale + space * k;
+    put(asset, x, icon, mid, scale);
+  };
+  const write = (text, style, left, baseline = mid) => {
+    const size = style.size * k;
+    ctx.font = `${style.weight} ${size}px ${family}`;
+    ctx.fillStyle = style.color || icon || "#fff";
+    ctx.textAlign = "left";
+    ctx.letterSpacing = `${(style.spacing || 0) * k}px`;
+    const w = ctx.measureText(text).width;
+    const at = left === undefined ? (x -= w) : left;
+    ctx.fillText(text, at, baseline + size * 0.355 + (style.drop || 0) * k);
+    ctx.letterSpacing = "0px";
+    return w;
+  };
+
+  const battery = space => {
+    x -= space * k;
+    const level = view.battery, style = phone.battery;
+    if (style === "steps") {
+      const kind = view.charging && set.charge100 ? "charge" : "battery";
+      const steps = Object.keys(set).filter(name => name.startsWith(kind)).map(name => Number(name.slice(kind.length)));
+      steps.sort((a, b) => a - b);
+      const step = phone.icons === "m0" // Samsung names each picture after the highest level it stands for
+        ? steps.find(value => value >= level) ?? 100
+        : steps.reduce((a, b) => Math.abs(b - level) < Math.abs(a - level) ? b : a);
+      const asset = set[kind + step];
+      x -= width(asset);
+      put(asset, x);
+    } else if (style === "layers") {
+      // Huawei: a frame, a filling and a bolt on top of each other.
+      const fills = Object.keys(set).filter(name => name.startsWith("fill")).map(name => Number(name.slice(4)));
+      const step = fills.reduce((a, b) => Math.abs(b - level) < Math.abs(a - level) ? b : a);
+      x -= width(set.frame) * scales.battery;
+      const layer = (asset, tint) => put(asset, x, tint, mid, scales.battery);
+      layer(set.frame);
+      if (view.charging) layer(set[`fill${Math.max(step, 20)}`], "#7ed321");
+      else layer(set[`fill${step}`]);
+      if (view.charging) layer(set.flash);
+    } else if (style === "emui10") {
+      // The filling grows in steps of 10%; measured on real screenshots, in pixels of a 1080 wide screen.
+      const px = k / 3, step = Math.ceil(level / 10) * 10;
+      x = Math.round(x - 66 * px);
+      put(set.frame, x);
+      ctx.fillStyle = view.charging ? "#7ed321" : level <= 10 ? "#eb3a32" : level <= 20 ? "#f99b27" : icon;
+      ctx.beginPath();
+      roundRect(ctx, x + 5.5 * px, mid - 10 * px, 0.458 * step * px, 21 * px, 1.2 * px);
+      ctx.fill();
+      if (view.charging) put(set.flash, x - 6 * px);
+    } else if (style === "frames") {
+      const asset = set[(view.charging ? "charge" : "battery") + (view.theme === "light" ? "_dark" : "")];
+      const img = images.get(asset), size = img.naturalHeight / asset.frames;
+      const w = asset.w * k, h = asset.h / asset.frames * k;
+      x -= w;
+      ctx.drawImage(img, 0, size * Math.round(level / 100 * (asset.frames - 1)), img.naturalWidth, size, x, mid - h / 2, w, h);
+      if (view.charging) place(set.bolt, -1.5, 0.75);
+    } else if (style === "samsung") {
+      const { battery_top: top, battery_bottom: bottom } = SYSTEM, s = 0.3 * k, w = 24 * s, h = 36 * s;
+      const y = mid - h / 2, color = icon || "#fff";
+      x -= w;
+      const cap = (asset, alpha) => {
+        ctx.globalAlpha = alpha * (phone.dim || 1);
+        ctx.drawImage(recolour(asset, color), x, y, w, h);
+      };
+      cap(top, level >= 96 ? 1 : 0.4);
+      cap(bottom, 1);
+      const a = Math.round(y + 10 * s), b = Math.round(y + 33 * s), split = b - Math.round((b - a) * clamp((level - 15) / 80, 0, 1));
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.4;
+      ctx.fillRect(x, a, w, split - a);
+      ctx.globalAlpha = phone.dim || 1;
+      ctx.fillRect(x, split, w, b - split);
+    } else if (style === "outline") {
+      // Android 12's own battery shape, on its 12 by 20 grid, 13 dp tall.
+      const s = 13 / 20 * k * (scales.battery || 1);
+      x -= 12 * s;
+      ctx.save();
+      ctx.translate(x, mid - 10 * s);
+      ctx.scale(s, s);
+      ctx.fillStyle = icon || "#fff";
+      ctx.fill(new Path2D(BATTERY_OUTLINE));
+      const top = 18 - 14 * level / 100;
+      ctx.fillRect(1.9, top, 8.2, 18.1 - top);
+      ctx.restore();
+    } else {
+      // Android draws this battery in code: a cap over the middle half, filled from the bottom.
+      const w = Math.round(style.w * k), h = Math.round(style.h * k), cap = Math.floor(h * style.cap), top = Math.round(mid - h / 2);
+      x = Math.round(x - w);
+      const shape = new Path2D(), r = (style.round || 0) * h;
+      shape.rect(x + Math.round(w / 4), top, w - 2 * Math.round(w / 4), cap + r);
+      roundRect(shape, x, top + cap, w, h - cap, r);
+      const full = level >= 96 ? 1 : level <= 4 ? 0 : level / 100;
+      const from = full === 1 ? top : top + cap + (h - cap) * (1 - full);
+      const paint = (alpha, y, height) => {
+        const [tile, t] = newCanvas(w + 2, h + 2);
+        t.translate(-x, -top);
+        t.beginPath();
+        t.rect(x, y, w, height);
+        t.clip();
+        t.fillStyle = level <= 15 && phone.wide === 360 ? "#f4511e" : icon || "#fff";
+        t.fill(shape);
+        ctx.globalAlpha = alpha * (phone.dim || 1);
+        ctx.drawImage(tile, x, top);
+        ctx.globalAlpha = phone.dim || 1;
+      };
+      paint(style.back, top, from - top);
+      paint(1, from, top + h - from);
+    }
+  };
+
+  // Samsung shows data going in and out under the network name.
+  const dataArrows = (left, scale) => {
+    const arrows = set[`data_${view.activity}`] || set[`arrows_${view.activity}`];
+    if (arrows) put(arrows, left, icon, mid, scale);
+  };
+
+  const signal = (level, space, withNetwork) => {
+    const asset = set[`signal${level}`];
+    place(asset, withNetwork && phone.carrier && !view.secondSignal ? 1.6 : space, scales.signal);
+    if (!withNetwork || view.wifi) return;
+    const network = set[view.network];
+    if (network && phone.over) {
+      // Older bars put the network type at the top left of the signal strength.
+      if (phone.icons === "m0" || phone.icons === "jf") {
+        x -= width(network);
+        put(network, x);
+        dataArrows(x);
+      } else {
+        const wide = Math.max(width(asset), width(network));
+        const shift = phone.icons === "hw" ? width(network) * 0.1 : wide - width(asset);
+        x -= shift;
+        put(network, x);
+      }
+    }
+  };
+
+  const bold = { size: 11, weight: 700 };
+  for (const [part, space] of phone.right) {
+    if (part === "clock") {
+      if (phone.clock.left) continue;
+      x -= space * k;
+      write(clock(view), phone.clock);
+    } else if (part === "battery") battery(space);
+    else if (part === "percent") {
+      if (view.showPercent) x -= space * k, write(`${view.battery}%`, phone.percent);
+      else if (phone.right[0] === phone.right.find(item => item[0] === "percent")) x -= space * k;
+    } else if (part === "signal") signal(view.signal, space, true);
+    else if (part === "sim2") {
+      if (view.secondSignal) signal(view.secondSignal, space, false);
+    } else if (part === "network") {
+      if (view.wifi) continue;
+      if (set[view.network]) place(set[view.network], space, scales.network), dataArrows(x, scales.network);
+      else if (phone.icons === "mi") x -= space * k, write(view.network, bold);
+    } else if (part === "wifi") {
+      if (!view.wifi) continue;
+      place(set[`wifi${view.wifi}`], space, scales.wifi);
+      const arrows = set[`arrows_${view.activity}`];
+      if (arrows) put(arrows, x, icon, mid, scales.wifi);
+    } else if (part === "alarm") {
+      if (view.extras.includes("alarm") && set.alarm) place(set.alarm, space);
+    } else if (part === "extras") {
+      const alarmElsewhere = phone.right.some(item => item[0] === "alarm");
+      for (const name of view.extras) {
+        if (set[name] && !(name === "alarm" && alarmElsewhere)) place(set[name], space, scales.extras);
+      }
+    }
+  }
+
+  // Left side: clock or carrier, then notifications.
+  const limit = x - 8 * k;
+  let left = note.left * k;
+  if (phone.clock.left) left = phone.clock.left * k + write(clock(view), phone.clock, phone.clock.left * k) + note.left * k;
+  if (phone.carrier) {
+    left = 6 * k;
+    if (view.secondSignal) {
+      const small = { size: 8.4, weight: 400, drop: 0.2 };
+      left += Math.max(write(view.carrier.toUpperCase(), small, left, mid - 5.5 * k), write(view.carrier2, small, left, mid + 5.5 * k)) + 3 * k;
+    } else left += write(view.carrier.toUpperCase(), { ...phone.clock, size: 12.6 }, left) + 5 * k;
+  }
+  if (phone.operator) {
+    // EMUI 10: the operator, signal and Wi-Fi sit on the left. Long names get 68 dp: cut short, or caught scrolling by.
+    const { left: from, room, size } = phone.operator, style = { size, weight: 400, drop: 0.35 }, space = room * k;
+    ctx.font = `400 ${size * k}px ${family}`;
+    const long = ctx.measureText(view.carrier).width - space;
+    if (long <= 0) left = from * k + write(view.carrier, style, from * k);
+    else {
+      let text = view.carrier, shift = Math.min(1, (view.scroll - 0.25) * 2) * long;
+      if (view.scroll < 0.25) {
+        shift = 0;
+        while (ctx.measureText(`${text}…`).width > space) text = text.slice(0, -1);
+        text += "…";
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(from * k, 0, space, phone.bar * k);
+      ctx.clip();
+      write(text, style, from * k - shift);
+      ctx.restore();
+      left = (from + space / k - 4.7) * k;
+    }
+    left += 4.7 * k;
+    put(set[`signal${view.signal}`], left - 4.6 * k);
+    left += 16.9 * k;
+    put(set[`wifi${view.wifi}`], left);
+    put(set[`arrows_${view.activity}`], left);
+    left += 15.75 * k + note.left * k;
+  }
+  const box = note.box * k, pitch = note.pitch * k;
+  const names = view.chat && !view.notifications.includes("messenger") ? ["messenger", ...view.notifications] : view.notifications;
+  for (const name of names) {
+    if (left + box > limit) break;
+    const { asset, own } = notificationAsset(phone, name);
+    if (!asset) continue;
+    const img = images.get(asset), [bx, by, bw, bh] = asset.box || [0, 0, asset.w, asset.h];
+    const natural = img.naturalWidth / asset.w, scale = own ? box / Math.max(asset.w, asset.h) : box * 0.88 / Math.max(bw, bh);
+    const w = bw * scale, h = bh * scale;
+    const from = recolour(asset, own && !phone.themes && !name.startsWith("pokemon") || keepsColour(name, view.time) ? null : icon || "#fff", name in ICONS.apps);
+    ctx.drawImage(from, bx * natural, by * natural, bw * natural, bh * natural, left + (box - w) / 2, mid - h / 2, w, h);
+    left += pitch;
+  }
+  ctx.restore();
+}
+
+// Until its 2018 update, Pou was an old-style app, so even new phones left its icons in colour.
+const keepsColour = (name, time) => name.startsWith("pou_") && time < new Date(2018, 10, 1);
+
+// "jb:sync" borrows an icon from the phone set jb; other names are the phone's own or the shared ones.
+function notificationAsset(phone, name) {
+  if (name === "messenger") return { asset: ICONS.fb.messenger, own: true };
+  if (ICONS.apps[name]) return { asset: ICONS.apps[name], own: true };
+  const [from, item] = name.includes(":") ? name.split(":") : [phone.icons, name];
+  if (ICONS[from][item]?.src) return { asset: ICONS[from][item], own: true };
+  return { asset: NOTIFICATIONS[name], own: false };
+}
+
+function drawPhoneButtons(ctx, view, colors, height) {
+  const phone = PHONES[view.phone], k = OUT_W / phone.wide;
+  const nav = (phone.nav || 0) * k, y = height - nav / 2, color = phone.navColor || colors.nav || "#fff";
+  if (nav) {
+    ctx.fillStyle = view.theme === "light" && phone.navLight ? phone.navLight : phone.navBg || colors.bg;
+    ctx.fillRect(0, height - nav, OUT_W, nav);
+  }
+  const bar = (w, h, cy) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    roundRect(ctx, OUT_W / 2 - w * k / 2, cy - h * k / 2, w * k, h * k, h * k / 2);
+    ctx.fill();
+  };
+  if (phone.gesture) return bar(phone.gesture.w, phone.gesture.h, height - phone.gesture.up * k);
+  if (phone.pill) return bar(28, 10, y);
+  ctx.globalAlpha = phone.navDim || 1;
+  for (const [name, at] of phone.buttons || []) {
+    const asset = ICONS[phone.buttonsFrom || phone.icons][name], w = asset.w * k, h = asset.h * k;
+    ctx.drawImage(recolour(asset, phone.themes ? color : null), at * OUT_W - w / 2, y - h / 2, w, h);
+    if (name === "home" && phone.homeRing) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.9 * k;
+      ctx.beginPath();
+      ctx.arc(at * OUT_W, y, 8.7 * k, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Facebook's photo viewer, 2016 to 2019. Distances are from the bottom of the content.
+const REACTIONS = {
+  like: ["Lubię to!", "#5890ff"], love: ["Super", "#f25268"], haha: ["Ha ha", "#f0ba15"],
+  wow: ["Wow", "#f0ba15"], sad: ["Przykro mi", "#f0ba15"], angry: ["Wrr", "#f7714b"],
+};
+
+function drawFacebook(ctx, view, top, bottom) {
+  const line = view.time >= new Date(2017, 7, 15) ? "_line" : ""; // the redesign with outlined buttons
+  const post = view.facebook, k = OUT_W / 360, fb = ICONS.fb, family = view.font;
+  const put = (asset, cx, cy, size) => ctx.drawImage(images.get(asset), cx * k - size * k / 2, cy - size * k / 2, size * k, size * k);
+  const write = (text, x, y, weight, size, color, align = "left") => {
+    ctx.font = `${weight} ${size * k}px ${family}`;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(text, x * k, y);
+  };
+  put(fb.menu, 336, top + 24 * k, 24);
+
+  const shade = ctx.createLinearGradient(0, bottom - 130 * k, 0, bottom);
+  shade.addColorStop(0, "rgba(0,0,0,0)");
+  shade.addColorStop(0.35, "rgba(0,0,0,.65)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, bottom - 130 * k, OUT_W, 130 * k);
+
+  ctx.font = `400 ${14 * k}px ${family}`;
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "left";
+  richText(ctx, view, post.caption, 14 * k, 24 * k, bottom - 94.1 * k, "#fff");
+
+  const counts = bottom - 66.1 * k;
+  post.reactions.forEach((name, i) => put(fb[`r_${name}`], 20 + i * 16, counts, 16));
+  write(String(post.count), 27 + post.reactions.length * 16 - 11, counts + 4 * k, 700, 12, "#fff");
+  ctx.letterSpacing = `${0.1 * k}px`;
+  write(`Komentarze: ${post.comments} • Udostępniono ${post.shares} ${post.shares === 1 ? "raz" : "razy"}`, 348, counts + 4 * k, 700, 12.1, "#fff", "right");
+  ctx.letterSpacing = "0px";
+  ctx.fillStyle = "#4a4a4a";
+  ctx.fillRect(12 * k, bottom - 42 * k, OUT_W - 24 * k, Math.round(k));
+
+  const row = bottom - 21.1 * k;
+  const [label, color] = post.mine ? REACTIONS[post.mine] : ["Lubię to!", "#fff"];
+  put(post.mine ? fb[`r_${post.mine}`] : fb[`like${line}`], 49, row, 20);
+  write(label, 65, row + 4 * k, 700, 12, color);
+  put(fb[`comment${line}`], 157, row, 20);
+  write("Dodaj...", 173, row + 4 * k, 700, 12, "#fff");
+  put(fb[`share${line}`], 260, row, 20);
+  write("Udostępnij", 276, row + 4 * k, 700, 12, "#fff");
+}
+
+function phoneColors(phone, theme) {
+  if (phone.colors) return { ...phone.colors[theme] };
+  if (!phone.themes) return { bg: "#000", icon: null, nav: "#fff" };
+  return theme === "light" ? { bg: "#fff", icon: "#5a5a5a", nav: "#666" } : { bg: "#000", icon: "#fff", nav: "#fff" };
+}
+
+function drawPhone(photo, view) {
+  const phone = PHONES[view.phone], k = OUT_W / phone.wide, colors = phoneColors(phone, view.theme);
+  const bar = Math.round(phone.bar * k), nav = Math.round((phone.nav || 0) * k);
+  const pw = photo.naturalWidth, ph = photo.naturalHeight, fit = view.layout === "fit" && !view.facebook;
+  let room = phone.tall - bar - nav;
+  if (fit) room = Math.max(1, Math.round(ph * OUT_W / pw));
+  const height = bar + room + nav, scale = fit ? OUT_W / pw : Math.min(OUT_W / pw, room / ph);
+  const [canvas, ctx] = newCanvas(OUT_W, height);
+  ctx.fillStyle = colors.bg;
+  ctx.fillRect(0, 0, OUT_W, height);
+  const w = Math.round(pw * scale), h = Math.round(ph * scale);
+  ctx.drawImage(photo, Math.round((OUT_W - w) / 2), bar + Math.round((room - h) / 2), w, h);
+  if (view.facebook) drawFacebook(ctx, view, bar, height - nav);
+  if (colors.bar) {
+    ctx.fillStyle = colors.bar;
+    ctx.fillRect(0, 0, OUT_W, bar);
+  }
+  if (view.chat) drawChat(ctx, view, bar, room);
+  drawPhoneBar(ctx, view, colors);
+  drawPhoneButtons(ctx, view, colors, height);
+  return canvas;
+}
+
+// ---------- zip (stored, since JPEGs are already compressed) ----------
+
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+  return n;
+});
+
+async function makeZip(files) {
+  const parts = [], directory = [];
+  let offset = 0, directorySize = 0;
+  for (const { name, blob } of files) {
+    const data = new Uint8Array(await blob.arrayBuffer());
+    const nameBytes = new TextEncoder().encode(name);
+    let crc = -1;
+    for (const byte of data) crc = CRC[(crc ^ byte) & 255] ^ (crc >>> 8);
+    crc = (crc ^ -1) >>> 0;
+
+    const shared = new DataView(new ArrayBuffer(26));
+    shared.setUint16(0, 20, true);
+    shared.setUint16(8, 0x21, true); // 1980-01-01
+    shared.setUint32(10, crc, true);
+    shared.setUint32(14, data.length, true);
+    shared.setUint32(18, data.length, true);
+    shared.setUint16(22, nameBytes.length, true);
+
+    const tail = new DataView(new ArrayBuffer(14));
+    tail.setUint32(10, offset, true);
+    const entry = [new Uint8Array([80, 75, 1, 2, 20, 0]), shared.buffer, tail.buffer, nameBytes];
+    directory.push(...entry);
+    directorySize += 6 + 26 + 14 + nameBytes.length;
+
+    parts.push(new Uint8Array([80, 75, 3, 4]), shared.buffer, nameBytes, data);
+    offset += 30 + nameBytes.length + data.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, directorySize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...parts, ...directory, end.buffer], { type: "application/zip" });
+}
+
+// ---------- state ----------
+
+const $ = id => document.getElementById(id);
+const DEFAULTS = { layout: "full", theme: "light", messages: true, messageChance: 40, groupChance: 35, facebookChance: 30, flowerChance: 10, frenchChance: 15, altarChance: 1, stayHomeChance: 60, eras: ERAS.map(([id]) => id) };
+const settings = { ...DEFAULTS, ...readSettings() };
+settings.eras = DEFAULTS.eras.filter(id => settings.eras.includes(id));
+if (!settings.eras.length) settings.eras = DEFAULTS.eras;
+let phones = [];          // { profile, shots, section, ... } in page order
+const selected = new Set();
+let viewing = null;       // the shot open in the viewer
+let dragging = null;
+let version = 0;
+let ready;
+
+function readSettings() {
+  try {
+    return JSON.parse(localStorage.getItem("settings")) || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSettings() {
+  try {
+    localStorage.setItem("settings", JSON.stringify(settings));
+  } catch { /* private browsing: just don't remember */ }
+}
+
+const allShots = () => phones.flatMap(phone => phone.shots);
+const phoneOf = shot => phones.find(phone => phone.shots.includes(shot));
+
+// ---------- undo ----------
+
+const known = new Set();  // every screenshot whose memory isn't freed yet
+let past = [];
+
+function remember() {
+  past.push(phones.map(phone => ({ phone, profile: phone.profile, shots: phone.shots.map(shot => [shot, shot.step]) })));
+  past = past.slice(-30);
+  free();
+}
+
+function undo() {
+  const before = past.pop();
+  if (!before) return;
+  phones = before.map(({ phone, profile, shots }) => {
+    for (const [shot, step] of shots) shot.step = step;
+    return Object.assign(phone, { profile, shots: shots.map(([shot]) => shot) });
+  });
+  update();
+}
+
+// Lets go of removed photos once undo can't bring them back.
+function free() {
+  const used = new Set([...allShots(), ...past.flat().flatMap(({ shots }) => shots.map(([shot]) => shot))]);
+  for (const shot of known) {
+    if (used.has(shot)) continue;
+    known.delete(shot);
+    URL.revokeObjectURL(shot.url);
+    shot.photo?.close?.();
+  }
+}
+
+// ---------- actions ----------
+
+function newPhone(shots, avoid) {
+  for (const shot of shots) shot.step = randomStep();
+  return { profile: randomProfile(settings.eras, randomPhone(settings.eras, avoid)), shots, ...phoneElements() };
+}
+
+// Puts these shots together on one new phone, where the first of them was.
+function moveToNewPhone(shots) {
+  const chosen = new Set(shots);
+  const ordered = allShots().filter(shot => chosen.has(shot));
+  if (!ordered.length) return;
+  remember();
+  const from = phoneOf(ordered[0]), at = phones.indexOf(from);
+  const before = from.shots.slice(0, from.shots.indexOf(ordered[0]));
+  for (const phone of phones) phone.shots = phone.shots.filter(shot => !chosen.has(shot));
+  phones.splice(before.length ? at + 1 : at, 0, newPhone(ordered, from.profile.phone));
+  update();
+}
+
+// Everything on these phones becomes random again; the photos stay grouped as they are.
+function randomise(list) {
+  remember();
+  for (const phone of list) {
+    phone.profile = randomProfile(settings.eras, randomPhone(settings.eras, phone.profile.phone));
+    for (const shot of phone.shots) shot.step = randomStep();
+  }
+  update();
+}
+
+function chooseModel(phone, model) {
+  remember();
+  phone.profile = randomProfile(settings.eras, model);
+  update();
+}
+
+function onePhoneEach() {
+  remember();
+  let last;
+  phones = allShots().map(shot => {
+    const phone = newPhone([shot], last);
+    last = phone.profile.phone;
+    return phone;
+  });
+  update();
+}
+
+// Same phone, different moment. The screenshots after it keep their own times.
+function reroll(shot) {
+  remember();
+  const phone = phoneOf(shot), { shots } = phone;
+  const next = shots[shots.indexOf(shot) + 1];
+  if (shots.length === 1) phone.profile = { ...phone.profile, start: randomStart(phone.profile.phone) };
+  if (next) {
+    const total = shot.step.gap + next.step.gap;
+    const options = Array.from({ length: total - 1 }, (_, i) => i + 1);
+    const others = options.filter(gap => gap !== shot.step.gap);
+    shot.step = { ...shot.step, ...randomEvents(), gap: pick(others.length ? others : options) };
+    next.step = { ...next.step, gap: total - shot.step.gap };
+  } else {
+    shot.step = randomStep();
+  }
+  update();
+}
+
+function removeShots(shots) {
+  remember();
+  for (const phone of phones) phone.shots = phone.shots.filter(shot => !shots.includes(shot));
+  for (const shot of shots) selected.delete(shot);
+  update();
+}
+
+function moveShot(shot, phone, index) {
+  const from = phoneOf(shot), old = from.shots.indexOf(shot);
+  if (from === phone && (index === old || index === old + 1)) return;
+  remember();
+  if (from === phone && old < index) index--;
+  from.shots.splice(old, 1);
+  phone.shots.splice(index, 0, shot);
+  update();
+}
+
+// Runs jobs a few at a time.
+async function inParallel(jobs, width = touch ? 2 : 4) {
+  const left = [...jobs];
+  await Promise.all(Array.from({ length: width }, async () => {
+    while (left.length) await left.shift()();
+  }));
+}
+
+// Photos are only ever drawn 1080 wide, so shrink them once instead of on every change.
+async function openPhoto(file) {
+  try {
+    let photo = await createImageBitmap(file, { imageOrientation: "from-image" });
+    if (photo.width > OUT_W) {
+      const full = photo, size = { resizeWidth: OUT_W, resizeHeight: Math.max(1, Math.round(full.height * OUT_W / full.width)) };
+      photo = await createImageBitmap(full, { ...size, resizeQuality: "high" });
+      full.close();
+    }
+    return Object.assign(photo, { naturalWidth: photo.width, naturalHeight: photo.height });
+  } catch { // SVG, or an older browser
+    const url = URL.createObjectURL(file);
+    try {
+      const photo = await loadImage(url), w = photo.naturalWidth, h = photo.naturalHeight;
+      if (!w) throw new Error("No size");
+      if (w <= OUT_W) return photo;
+      const [small, ctx] = newCanvas(OUT_W, Math.max(1, Math.round(h * OUT_W / w)));
+      ctx.drawImage(photo, 0, 0, small.width, small.height);
+      return Object.assign(small, { naturalWidth: small.width, naturalHeight: small.height });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
+// The screenshots appear at once and fill in as their photos open.
+async function addFiles(files) {
+  if (!files.length) return;
+  const added = files.map(newShot), failed = [];
+  past = []; // undo must not take new photos away
+  const last = phones[phones.length - 1];
+  if (last) last.shots.push(...added);
+  else phones.push(newPhone(added));
+  update();
+  await inParallel(added.map((shot, i) => async () => {
+    try {
+      const photo = await openPhoto(files[i]);
+      if (known.has(shot)) shot.photo = photo;
+      else photo.close?.(); // removed meanwhile
+    } catch {
+      failed.push(shot);
+    }
+    shot.opened();
+  }));
+  if (!failed.length) return;
+  for (const phone of phones) phone.shots = phone.shots.filter(shot => !failed.includes(shot));
+  for (const shot of failed) selected.delete(shot);
+  past = [];
+  free();
+  update();
+  say(`Can't open ${files.filter((_, i) => failed.includes(added[i])).map(file => file.name).join(", ")}`);
+}
+
+// ---------- making the images ----------
+
+function plan() {
+  for (const phone of phones) {
+    const moments = describe(phone.profile, phone.shots.map(shot => shot.step), settings);
+    const { dark, ...profile } = phone.profile;
+    const theme = !PHONES[profile.phone].themes ? "dark" : settings.theme === "random" ? (dark ? "dark" : "light") : settings.theme;
+    phone.shots.forEach((shot, i) => {
+      // Facebook's photo viewer is always black.
+      shot.view = { ...profile, ...moments[i], theme: moments[i].facebook ? "dark" : theme, layout: settings.layout };
+      shot.wanted = JSON.stringify(shot.view);
+    });
+  }
+}
+
+const loadedEmoji = new Set();
+async function loadEmoji(set) {
+  if (!set || loadedEmoji.has(set)) return;
+  await Promise.all(Object.entries(EMOJI.sets[set]).map(async ([char, src]) => images.set(emojiKey(set, char), await loadImage(src))));
+  loadedEmoji.add(set);
+}
+
+// Draws the shot unless its image is already up to date.
+function ensure(shot) {
+  shot.work ||= make(shot).finally(() => { shot.work = null; });
+  return shot.work;
+}
+
+async function make(shot) {
+  await Promise.all([ready, shot.opening]);
+  while (shot.photo && shot.made !== shot.wanted) {
+    const { view, wanted } = shot;
+    const avatar = view.chat?.avatar;
+    if (avatar && !images.has(avatar)) {
+      const [category, index] = avatar.split("/");
+      images.set(avatar, await loadImage(AVATARS[category][index]));
+    }
+    await loadEmoji(PHONES[view.phone].emoji);
+    const canvas = PHONES[view.phone].oneui
+      ? drawScreenshot(shot.photo, view, THEMES[view.theme], view.layout)
+      : drawPhone(shot.photo, view);
+    const blob = await new Promise(done => canvas.toBlob(done, "image/jpeg", 0.95));
+    canvas.width = canvas.height = 0; // Safari holds on to canvas memory otherwise
+    if (!blob) throw new Error("A photo is too tall for this browser. Use Full screen in Settings.");
+    if (shot.wanted !== wanted) continue; // changed meanwhile
+    const old = shot.url;
+    shot.blob = blob;
+    shot.url = shot.img.src = URL.createObjectURL(blob);
+    shot.made = wanted;
+    shot.tile.classList.remove("busy");
+    if (viewing === shot) $("large").src = shot.url;
+    URL.revokeObjectURL(old);
+  }
+}
+
+async function update() {
+  const mine = ++version;
+  phones = phones.filter(phone => phone.shots.length);
+  plan();
+  layOut();
+  say("");
+  const todo = allShots().filter(shot => shot.made !== shot.wanted);
+  for (const shot of todo) shot.tile.classList.add("busy");
+  // What is on screen comes first.
+  const seen = new Set(todo.filter(shot => {
+    const box = shot.tile.getBoundingClientRect();
+    return shot === viewing || box.bottom > 0 && box.top < innerHeight;
+  }));
+  todo.sort((a, b) => seen.has(b) - seen.has(a));
+  const bar = $("progress");
+  let done = 0;
+  bar.max = todo.length || 1;
+  bar.value = 0;
+  bar.hidden = true;
+  setTimeout(() => { if (mine === version && done < todo.length) bar.hidden = false; }, 250);
+  try {
+    await inParallel(todo.map(shot => async () => {
+      if (mine !== version) return;
+      await ensure(shot);
+      if (mine === version) bar.value = ++done;
+    }));
+  } catch (error) {
+    if (mine === version) say(error.message);
+  }
+  if (mine === version) bar.hidden = true;
+}
+
+let soon;
+function updateSoon() {
+  clearTimeout(soon);
+  soon = setTimeout(update, 60);
+}
+
+// ---------- saving ----------
+
+async function filesFor(shots) {
+  const used = new Set(), files = [];
+  for (const shot of shots) {
+    await ensure(shot);
+    if (!shot.blob) continue; // the photo couldn't be opened
+    let name = fileName(shot.view);
+    for (let n = 1; used.has(name); n++) name = fileName(shot.view).replace(".jpg", `_${n}.jpg`);
+    used.add(name);
+    files.push({ name, blob: shot.blob });
+  }
+  return files;
+}
+
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+function saveFile(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// iPhone and iPad: the share sheet, which has "Save Images" for Photos.
+// Android: separate pictures, so they land in the gallery. Computers: one ZIP.
+async function download(shots) {
+  if (ios && canShare) return share(shots);
+  try {
+    const files = await filesFor(shots);
+    if (ios) holdToSave(shots[0]);
+    else if (files.length === 1) saveFile(files[0].blob, files[0].name);
+    else if (touch) {
+      for (const { blob, name } of files) {
+        saveFile(blob, name);
+        await wait(300);
+      }
+    } else saveFile(await makeZip(files), "Screenshots.zip");
+  } catch (error) {
+    say(error.message);
+  }
+}
+
+// Without a share sheet (such as inside Messenger's own browser) iOS can still save a picture by holding it.
+function holdToSave(shot) {
+  view(shot);
+  $("tip").hidden = false;
+}
+
+async function share(shots) {
+  try {
+    const files = (await filesFor(shots)).map(({ name, blob }) => new File([blob], name, { type: blob.type }));
+    await navigator.share({ files });
+  } catch (error) {
+    if (error.name === "AbortError") return; // closed the sheet
+    if (error.name === "NotAllowedError") say("The pictures are ready now. Tap again to save.");
+    else if (ios) holdToSave(shots[0]);
+    else say("Sharing didn't work. Use Download instead.");
+  }
+}
+
+// ---------- page ----------
+
+function element(tag, className, ...children) {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.append(...children);
+  return node;
+}
+
+function iconButton(icon, label, onclick) {
+  const button = element("button", "icon");
+  button.type = "button";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.innerHTML = `<svg aria-hidden="true"><use href="#${icon}"/></svg>`;
+  button.onclick = onclick;
+  return button;
+}
+
+function say(text) {
+  $("status").textContent = text;
+}
+
+function phoneElements() {
+  const model = element("select", "model", ...ERAS.map(([era, label]) => {
+    const group = element("optgroup", "", ...Object.keys(PHONES).filter(id => PHONES[id].era === era).map(id => new Option(PHONES[id].name, id)));
+    group.label = label;
+    return group;
+  }));
+  model.setAttribute("aria-label", "Phone model");
+  const detail = element("span", "detail"), grid = element("div", "grid");
+  const change = element("button", "text change", element("span", "", "Random phone"));
+  change.type = "button";
+  change.title = "Random phone";
+  change.insertAdjacentHTML("afterbegin", '<svg aria-hidden="true"><use href="#i-reroll"/></svg>');
+  const section = element("section", "phone", element("header", "", model, change, detail), grid);
+  const mine = () => phones.find(phone => phone.section === section);
+  model.onchange = () => chooseModel(mine(), model.value);
+  change.onclick = () => randomise([mine()]);
+  return { section, model, detail, grid };
+}
+
+let lastChecked = null;
+
+function newShot() {
+  const img = element("img", "");
+  img.alt = "";
+  img.draggable = false;
+  img.decoding = "sync"; // swaps without a white flash
+  const open = element("button", "open", img);
+  open.type = "button";
+  const check = element("input", "check");
+  check.type = "checkbox";
+  const time = element("span", "time");
+  const shot = { img, open, check, time, step: randomStep() };
+  shot.opening = new Promise(done => { shot.opened = done; });
+  known.add(shot);
+  shot.tile = element("div", "tile", open, element("label", "pick", check), element("div", "actions", time,
+    iconButton("i-reroll", "Reroll: same phone, different moment", () => reroll(shot)),
+    iconButton("i-phone", "Put on its own phone", () => moveToNewPhone([shot])),
+    iconButton("i-download", ios ? "Save" : "Download", () => download([shot]))));
+  open.onclick = () => view(shot);
+  check.onclick = e => {
+    // Shift selects everything between this one and the last one.
+    const shots = allShots(), from = e.shiftKey ? shots.indexOf(lastChecked) : -1, to = shots.indexOf(shot);
+    const range = from < 0 ? [shot] : shots.slice(Math.min(from, to), Math.max(from, to) + 1);
+    for (const one of range) check.checked ? selected.add(one) : selected.delete(one);
+    lastChecked = shot;
+    layOut();
+  };
+
+  shot.tile.draggable = !touch; // it would get in the way of scrolling and holding
+  shot.tile.ondragstart = e => {
+    dragging = shot;
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", "");
+    shot.tile.classList.add("dragged");
+  };
+  shot.tile.ondragend = () => {
+    dragging = null;
+    shot.tile.classList.remove("dragged");
+    clearDropMarks();
+  };
+  return shot;
+}
+
+function clearDropMarks() {
+  for (const node of document.querySelectorAll(".before, .after")) node.classList.remove("before", "after");
+}
+
+// Where a dragged screenshot would land.
+function dropTarget(e) {
+  const tile = e.target.closest?.(".tile"), section = e.target.closest?.(".phone");
+  const phone = phones.find(p => p.section === section);
+  if (!phone) return null;
+  const index = phone.shots.findIndex(shot => shot.tile === tile);
+  if (index < 0) return { phone, index: phone.shots.length, tile: phone.shots[phone.shots.length - 1].tile, side: "after" };
+  const box = tile.getBoundingClientRect(), after = e.clientX > box.left + box.width / 2;
+  return { phone, index: index + after, tile, side: after ? "after" : "before" };
+}
+
+// Keeps existing nodes, so images don't flash; then gives focus back to where it was.
+function layOut() {
+  const focused = document.activeElement, shots = allShots();
+  document.body.classList.toggle("empty", !shots.length);
+  document.body.classList.toggle("selecting", selected.size > 0);
+  $("phones").replaceChildren(...phones.map((phone, i) => {
+    phone.model.value = phone.profile.phone;
+    phone.section.classList.toggle("single", phone.shots.length === 1);
+    const first = clock(phone.shots[0].view), last = clock(phone.shots[phone.shots.length - 1].view);
+    const day = new Date(phone.shots[0].view.time).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    phone.detail.textContent = `${day}, ${first === last ? first : `${first} to ${last}`}`;
+    phone.grid.replaceChildren(...phone.shots.map(shot => shot.tile));
+    return phone.section;
+  }));
+  for (const shot of shots) {
+    const time = clock(shot.view);
+    shot.time.textContent = time;
+    shot.open.setAttribute("aria-label", `Open screenshot from ${time}`);
+    shot.check.setAttribute("aria-label", `Select screenshot from ${time}`);
+    shot.check.checked = selected.has(shot);
+    shot.tile.classList.toggle("selected", selected.has(shot));
+  }
+  $("count").textContent = `${selected.size} selected`;
+  $("summary").textContent = `${shots.length} ${shots.length === 1 ? "photo" : "photos"} on ${phones.length} ${phones.length === 1 ? "phone" : "phones"}`;
+  $("newForAll").hidden = phones.length < 2;
+  $("onePhoneEach").hidden = phones.length === shots.length;
+  $("undo").disabled = $("viewUndo").disabled = !past.length;
+  if (focused?.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
+  if (viewing && !shots.includes(viewing)) $("viewer").close();
+  else if (viewing) showDetails();
+}
+
+const clock = view => `${pad(view.hour)}:${pad(view.minute)}`;
+
+function view(shot) {
+  $("tip").hidden = true;
+  viewing = shot;
+  if (shot.url) $("large").src = shot.url;
+  else $("large").removeAttribute("src");
+  showDetails();
+  if (!$("viewer").open) $("viewer").showModal();
+}
+
+function showDetails() {
+  const shots = allShots(), phone = phoneOf(viewing), at = phone.shots.indexOf(viewing);
+  const { view } = viewing;
+  $("where").textContent = `${PHONES[view.phone].name}, ${clock(view)}, ${view.battery}%`;
+  $("large").alt = `Screenshot from ${clock(view)}`;
+  $("previous").disabled = viewing === shots[0];
+  $("next").disabled = viewing === shots[shots.length - 1];
+  $("earlier").disabled = at === 0;
+  $("later").disabled = at === phone.shots.length - 1;
+}
+
+function turn(by) {
+  const shots = allShots(), shot = shots[shots.indexOf(viewing) + by];
+  if (shot) view(shot);
+}
+
+function nudge(by) {
+  const phone = phoneOf(viewing), at = phone.shots.indexOf(viewing);
+  moveShot(viewing, phone, by < 0 ? at - 1 : at + 2);
+}
+
+const CHANCES = ["messageChance", "groupChance", "facebookChance", "flowerChance", "frenchChance", "altarChance", "stayHomeChance"];
+
+function showSettings() {
+  $("layout").value = settings.layout;
+  $("theme").value = settings.theme;
+  $("messages").checked = settings.messages;
+  for (const box of document.querySelectorAll("[data-era]")) box.checked = settings.eras.includes(box.dataset.era);
+  for (const id of CHANCES) {
+    $(id).value = settings[id];
+    $(id).disabled = ["messageChance", "groupChance", "altarChance", "frenchChance"].includes(id) && !settings.messages;
+    $(`${id}Text`).textContent = `${settings[id]}%`;
+  }
+}
+
+$("eras").append(...ERAS.map(([id, label]) => {
+  const box = element("input", "");
+  box.type = "checkbox";
+  box.dataset.era = id;
+  box.onchange = () => {
+    const eras = ERAS.map(([era]) => era).filter(era => era === id ? box.checked : settings.eras.includes(era));
+    if (eras.length) settings.eras = eras; // at least one stays on
+    showSettings();
+    writeSettings();
+    // Phones from an era that was just switched off become new phones.
+    remember();
+    for (const phone of phones) {
+      if (!settings.eras.includes(PHONES[phone.profile.phone].era)) phone.profile = randomProfile(settings.eras);
+    }
+    update();
+  };
+  return element("label", "", label, box);
+}));
+
+for (const id of ["layout", "theme", "messages", ...CHANCES]) {
+  const input = $(id);
+  input.oninput = () => {
+    settings[id] = input.type === "checkbox" ? input.checked : input.type === "range" ? Number(input.value) : input.value;
+    showSettings();
+    updateSoon();
+  };
+  input.onchange = writeSettings;
+}
+
+$("files").onchange = e => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  addFiles(files);
+};
+for (const button of document.querySelectorAll("[data-add]")) button.onclick = () => $("files").click();
+$("reset").onclick = () => {
+  Object.assign(settings, DEFAULTS);
+  showSettings();
+  writeSettings();
+  update();
+};
+function toggleSettings(open = $("settings").hidden) {
+  $("settings").hidden = !open;
+  document.body.classList.toggle("settingsOpen", open);
+  $("openSettings").setAttribute("aria-expanded", open);
+  if (!open) $("openSettings").focus();
+}
+$("openSettings").onclick = () => toggleSettings();
+$("closeSettings").onclick = () => toggleSettings(false);
+$("undo").onclick = $("viewUndo").onclick = undo;
+$("randomAll").onclick = () => randomise(phones);
+$("onePhoneEach").onclick = onePhoneEach;
+$("newForAll").onclick = () => moveToNewPhone(allShots());
+$("downloadAll").onclick = () => download(allShots());
+$("shareAll").onclick = () => share(allShots());
+
+const chosen = () => allShots().filter(shot => selected.has(shot));
+const unselect = () => { selected.clear(); layOut(); };
+$("selectAll").onclick = () => { for (const shot of allShots()) selected.add(shot); layOut(); };
+$("unselect").onclick = unselect;
+$("selectedPhone").onclick = () => { const shots = chosen(); selected.clear(); moveToNewPhone(shots); };
+$("selectedDownload").onclick = () => download(chosen());
+$("selectedShare").onclick = () => share(chosen());
+$("selectedRemove").onclick = () => removeShots(chosen());
+
+$("close").onclick = () => $("viewer").close();
+$("viewer").onclose = () => { viewing = null; };
+$("viewer").onclick = e => { if (e.target === $("viewer") || e.target === $("stage")) $("viewer").close(); };
+$("viewer").onkeydown = e => {
+  if (e.key === "ArrowLeft") turn(-1);
+  if (e.key === "ArrowRight") turn(1);
+  if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) reroll(viewing);
+};
+$("previous").onclick = () => turn(-1);
+$("next").onclick = () => turn(1);
+$("earlier").onclick = () => nudge(-1);
+$("later").onclick = () => nudge(1);
+$("viewReroll").onclick = () => reroll(viewing);
+$("viewPhone").onclick = () => moveToNewPhone([viewing]);
+$("viewDownload").onclick = () => download([viewing]);
+$("viewShare").onclick = () => share([viewing]);
+$("viewRemove").onclick = () => {
+  // Stay in the viewer, on the next photo.
+  const shot = viewing, shots = allShots(), at = shots.indexOf(shot), next = shots[at + 1] || shots[at - 1];
+  if (next) view(next);
+  else $("viewer").close();
+  removeShots([shot]);
+};
+// On iOS saving is the share sheet, so one button is enough.
+for (const id of ["shareAll", "selectedShare", "viewShare"]) $(id).hidden = !canShare || ios;
+if (ios) {
+  for (const id of ["downloadAll", "selectedDownload", "viewDownload"]) $(id).querySelector("span").textContent = id === "downloadAll" ? "Save all" : "Save";
+}
+document.body.classList.toggle("touch", touch);
+
+// Swipe sideways in the viewer; leaves pinching and holding alone.
+let swipe = null;
+$("stage").addEventListener("touchstart", e => {
+  swipe = e.touches.length === 1 && (window.visualViewport?.scale ?? 1) < 1.05 ? e.touches[0] : null;
+}, { passive: true });
+$("stage").addEventListener("touchend", e => {
+  if (!swipe) return;
+  const x = e.changedTouches[0].clientX - swipe.clientX, y = e.changedTouches[0].clientY - swipe.clientY;
+  swipe = null;
+  if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.5) turn(x < 0 ? 1 : -1);
+}, { passive: true });
+
+document.addEventListener("keydown", e => {
+  if (e.target.matches("select, input:not([type=checkbox], [type=range])")) return;
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    undo();
+  } else if (e.key === "Escape" && !viewing) {
+    if (!$("settings").hidden) toggleSettings(false);
+    else if (selected.size) unselect();
+  }
+});
+document.addEventListener("paste", e => addFiles([...e.clipboardData.files]));
+document.addEventListener("dragover", e => {
+  if (!dragging) {
+    e.preventDefault();
+    document.body.classList.add("dropping");
+    return;
+  }
+  clearDropMarks();
+  const target = dropTarget(e);
+  if (!target) return;
+  e.preventDefault();
+  target.tile.classList.add(target.side);
+});
+document.addEventListener("dragleave", e => {
+  if (!e.relatedTarget) document.body.classList.remove("dropping");
+});
+document.addEventListener("drop", e => {
+  e.preventDefault();
+  document.body.classList.remove("dropping");
+  if (!dragging) return addFiles([...e.dataTransfer.files]);
+  const target = dropTarget(e);
+  if (target) moveShot(dragging, target.phone, target.index);
+});
+
+showSettings();
+ready = loadAssets();
+ready.catch(() => say("The icons didn't load. Reload the page."));

@@ -1,0 +1,161 @@
+# Credits
+
+Motorcycle, car and landscape photos are from Wikimedia Commons, cropped and resized:
+
+- [1937 Type 97 motorcycle](https://commons.wikimedia.org/wiki/File:1937_Type_97_motorcycle.jpg) by TTTNIS, CC0
+- [2005 Yamaha FZ6](https://commons.wikimedia.org/wiki/File:2005_Yamaha_FZ6.jpg) by Trougnouf, CC BY 4.0
+- [2007-06-17 10 Imperia 500 H Sport, Bj. 1929 (kl)](https://commons.wikimedia.org/wiki/File:2007-06-17_10_Imperia_500_H_Sport,_Bj._1929_(kl).jpg) by ?, CC BY-SA 2.0 de
+- [2014 Yamaha XV 535 Virago](https://commons.wikimedia.org/wiki/File:2014_Yamaha_XV_535_Virago.JPG) by Jacek Halicki, CC BY-SA 4.0
+- [2016 Motocykl typu chopper 1](https://commons.wikimedia.org/wiki/File:2016_Motocykl_typu_chopper_1.jpg) by Jacek Halicki, CC BY-SA 4.0
+- [2016 Motocykl typu chopper 2](https://commons.wikimedia.org/wiki/File:2016_Motocykl_typu_chopper_2.jpg) by Jacek Halicki, CC BY-SA 4.0
+- [2016 Motocykl WSK 125 1](https://commons.wikimedia.org/wiki/File:2016_Motocykl_WSK_125_1.jpg) by Jacek Halicki, CC BY-SA 4.0
+- [2016 Yamaha XV1600 Wild Star](https://commons.wikimedia.org/wiki/File:2016_Yamaha_XV1600_Wild_Star.jpg) by Jacek Halicki, CC BY-SA 4.0
+- [2017-09-14 (134) Fantic Caballero 50 at Bahnhof Neulengbach, Austria](https://commons.wikimedia.org/wiki/File:2017-09-14_(134)_Fantic_Caballero_50_at_Bahnhof_Neulengbach,_Austria.jpg) by GT1976, CC BY-SA 4.0
+- [2017-09-28 (207) Gilera 50 5V Trial at Park and Ride for bicycles at Bahnhof Krems an der Donau](https://commons.wikimedia.org/wiki/File:2017-09-28_(207)_Gilera_50_5V_Trial_at_Park_and_Ride_for_bicycles_at_Bahnhof_Krems_an_der_Donau.jpg) by GT1976, CC BY-SA 4.0
+- [2018 Honda NC750X (DSC 0785)](https://commons.wikimedia.org/wiki/File:2018_Honda_NC750X_(DSC_0785).jpg) by Trougnouf (Benoit Brummer), CC BY 4.0
+- [2018-08-16 (704) Two Yamaha FJR 1300 in Pfunds, Tyrol, Austria](https://commons.wikimedia.org/wiki/File:2018-08-16_(704)_Two_Yamaha_FJR_1300_in_Pfunds,_Tyrol,_Austria.jpg) by GT1976, CC BY-SA 4.0
+- [2018-10-07 (222) Puch 175 SV at opening ceremony of new fire station Hofstetten-Grünau, Austria](https://commons.wikimedia.org/wiki/File:2018-10-07_(222)_Puch_175_SV_at_opening_ceremony_of_new_fire_station_Hofstetten-Gr%C3%BCnau,_Austria.jpg) by GT1976, CC BY-SA 4.0
+- [2022-07-24 Motorsport, IDM, 87. Internationales Schleizer Dreieckrennen 1DX 3075 by Stepro](https://commons.wikimedia.org/wiki/File:2022-07-24_Motorsport,_IDM,_87._Internationales_Schleizer_Dreieckrennen_1DX_3075_by_Stepro.jpg) by Steffen Prößdorf, CC BY-SA 4.0
+- [Barbechat 2014 - Motocross](https://commons.wikimedia.org/wiki/File:Barbechat_2014_-_Motocross.jpg) by PCouton, CC BY-SA 4.0
+- [BMW K1300R a](https://commons.wikimedia.org/wiki/File:BMW_K1300R_a.jpg) by Jebulon, CC0
+- [BMW Kaczor, 500 cm³, Bj. 1964 (2008-06-28 rear)](https://commons.wikimedia.org/wiki/File:BMW_Kaczor,_500_cm%C2%B3,_Bj._1964_(2008-06-28_rear).jpg) by Lothar Spurzem, CC BY-SA 2.0 de
+- [BMW R 25-2, Bj. 1952 (2015-09-12 3694)](https://commons.wikimedia.org/wiki/File:BMW_R_25-2,_Bj._1952_(2015-09-12_3694).JPG) by Lothar Spurzem, CC BY-SA 2.0 de
+- [BMW R 35 (2014-09-13 7121)](https://commons.wikimedia.org/wiki/File:BMW_R_35_(2014-09-13_7121).JPG) by Lothar Spurzem, CC BY-SA 2.0 de
+- [BMW R 51 RS, Bj. 1938 (2008-06-28)](https://commons.wikimedia.org/wiki/File:BMW_R_51_RS,_Bj._1938_(2008-06-28).JPG) by Lothar Spurzem, CC BY-SA 2.0 de
+- [BMW R26 1960](https://commons.wikimedia.org/wiki/File:BMW_R26_1960.jpg) by Palauenc05, CC BY-SA 4.0
+- [BMW R35 1938](https://commons.wikimedia.org/wiki/File:BMW_R35_1938.jpg) by Palauenc05, CC BY-SA 4.0
+- [BMW R69S, 600 cm³, Bj. 1959 (2008-06-28)](https://commons.wikimedia.org/wiki/File:BMW_R69S,_600_cm%C2%B3,_Bj._1959_(2008-06-28).JPG) by Lothar Spurzem, CC BY-SA 2.0 de
+- [BMW S1000 RR Studio](https://commons.wikimedia.org/wiki/File:BMW_S1000_RR_Studio.JPG) by Stefan Krause, Germany, CC BY-SA 3.0
+- [BMW Welt, Múnich, Alemania, 2013-04-22, DD 10](https://commons.wikimedia.org/wiki/File:BMW_Welt,_M%C3%BAnich,_Alemania,_2013-04-22,_DD_10.jpg) by Diego Delso, CC BY-SA 3.0
+- [2008-06-28 1014 Cunningham Special, Bj. 1924](https://commons.wikimedia.org/wiki/File:2008-06-28_1014_Cunningham_Special,_Bj._1924.JPG) by Spurzem - Lothar Spurzem, CC BY-SA 2.0 de
+- [20170624 Schneeberglandrallye DSC 7444](https://commons.wikimedia.org/wiki/File:20170624_Schneeberglandrallye_DSC_7444.jpg) by Granada, CC BY-SA 4.0
+- [70 Years Porsche Sports Car, Berlin (1X7A3882)](https://commons.wikimedia.org/wiki/File:70_Years_Porsche_Sports_Car,_Berlin_(1X7A3882).jpg) by Matti Blume, CC BY-SA 4.0
+- [70 Years Porsche Sports Car, Berlin (1X7A3913)](https://commons.wikimedia.org/wiki/File:70_Years_Porsche_Sports_Car,_Berlin_(1X7A3913).jpg) by Matti Blume, CC BY-SA 4.0
+- [70 Years Porsche Sports Car, Berlin (1X7A3932)](https://commons.wikimedia.org/wiki/File:70_Years_Porsche_Sports_Car,_Berlin_(1X7A3932).jpg) by Matti Blume, CC BY-SA 4.0
+- [Classic Days 2019, Berlin (CDB90117)](https://commons.wikimedia.org/wiki/File:Classic_Days_2019,_Berlin_(CDB90117).jpg) by Matti Blume, CC BY-SA 4.0
+- [David Brown Automotive, GIMS 2018, Le Grand-Saconnex (1X7A1520)](https://commons.wikimedia.org/wiki/File:David_Brown_Automotive,_GIMS_2018,_Le_Grand-Saconnex_(1X7A1520).jpg) by Matti Blume, CC BY-SA 4.0
+- [Dülmen, Wiesmann Sports Cars, Wiesmann GT -- 2018 -- 9564](https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Wiesmann_Sports_Cars,_Wiesmann_GT_--_2018_--_9564.jpg) by Dietmar Rabich, CC BY-SA 4.0
+- [Dülmen, Wiesmann Sports Cars, Wiesmann Roadster -- 2018 -- 9552-4](https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Wiesmann_Sports_Cars,_Wiesmann_Roadster_--_2018_--_9552-4.jpg) by Dietmar Rabich, CC BY-SA 4.0
+- [Dülmen, Wiesmann Sports Cars, Wiesmann Spyder Concept -- 2018 -- 9549-51](https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Wiesmann_Sports_Cars,_Wiesmann_Spyder_Concept_--_2018_--_9549-51.jpg) by Dietmar Rabich, CC BY-SA 4.0
+- [Dülmen, Wiesmann Sports Cars, Wiesmann Spyder Concept -- 2018 -- 9978](https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Wiesmann_Sports_Cars,_Wiesmann_Spyder_Concept_--_2018_--_9978.jpg) by Dietmar Rabich, CC BY-SA 4.0
+- [Fiat X1-9, Bj. 1977 (2018-06-03 Sp r)](https://commons.wikimedia.org/wiki/File:Fiat_X1-9,_Bj._1977_(2018-06-03_Sp_r).JPG) by Lothar Spurzem, CC BY-SA 2.0 de
+- [Kia ProCeed, IAA 2017, Frankfurt (1Y7A3316)](https://commons.wikimedia.org/wiki/File:Kia_ProCeed,_IAA_2017,_Frankfurt_(1Y7A3316).jpg) by Matti Blume, CC BY-SA 4.0
+- [Paris Motor Show 2018, Paris (1Y7A2045)](https://commons.wikimedia.org/wiki/File:Paris_Motor_Show_2018,_Paris_(1Y7A2045).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche, Techno-Classica 2018, Essen (IMG 9211)](https://commons.wikimedia.org/wiki/File:Porsche,_Techno-Classica_2018,_Essen_(IMG_9211).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche 356 No. 1 Roadster, 70 Years Porsche Sports Car, Berlin (1X7A3875)](https://commons.wikimedia.org/wiki/File:Porsche_356_No._1_Roadster,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3875).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche 911, 70 Years Porsche Sports Car, Berlin (1X7A3904)](https://commons.wikimedia.org/wiki/File:Porsche_911,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3904).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche 911 No 1000000, 70 Years Porsche Sports Car, Berlin (1X7A3888)](https://commons.wikimedia.org/wiki/File:Porsche_911_No_1000000,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3888).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche 917, 70 Years Porsche Sports Car, Berlin (1X7A3912)](https://commons.wikimedia.org/wiki/File:Porsche_917,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3912).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche 917-20, 70 Years Porsche Sports Car, Berlin (1X7A3907)](https://commons.wikimedia.org/wiki/File:Porsche_917-20,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3907).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche 917-20, 70 Years Porsche Sports Car, Berlin (1X7A3908)](https://commons.wikimedia.org/wiki/File:Porsche_917-20,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3908).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche Boxster Concept, 70 Years Porsche Sports Car, Berlin (1X7A3896)](https://commons.wikimedia.org/wiki/File:Porsche_Boxster_Concept,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3896).jpg) by Matti Blume, CC BY-SA 4.0
+- [Porsche Panamera Turbo S Sport Turismo e-hybrid, 70 Years Porsche Sports Car, Berlin (1X7A3892)](https://commons.wikimedia.org/wiki/File:Porsche_Panamera_Turbo_S_Sport_Turismo_e-hybrid,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3892).jpg) by Matti Blume, CC BY-SA 4.0
+- [Würgauer Bergrennen Maserati Ghibli-20220911-RM-114911](https://commons.wikimedia.org/wiki/File:W%C3%BCrgauer_Bergrennen_Maserati_Ghibli-20220911-RM-114911.jpg) by Ermell, CC BY-SA 4.0
+- [Blue Mountains National Park (AU), Three Sisters -- 2019 -- 1987-9](https://commons.wikimedia.org/wiki/File:Blue_Mountains_National_Park_(AU),_Three_Sisters_--_2019_--_1987-9.jpg) by Dietmar Rabich, CC BY-SA 4.0
+- [Catoctin Mountain and farm MD1](https://commons.wikimedia.org/wiki/File:Catoctin_Mountain_and_farm_MD1.jpg) by Acroterion, CC BY-SA 4.0
+- [Cheops Mountain seen the Sir Donald Trail](https://commons.wikimedia.org/wiki/File:Cheops_Mountain_seen_the_Sir_Donald_Trail.jpg) by The Cosmonaut, CC BY-SA 2.5 ca
+- [Ergaki, Mountain lake Skazka, Rock formations, Sayan Mountains, Russia](https://commons.wikimedia.org/wiki/File:Ergaki,_Mountain_lake_Skazka,_Rock_formations,_Sayan_Mountains,_Russia.jpg) by Vyacheslav Argenberg, CC BY 4.0
+- [Frosty Raftsundet landscape with Trolltindan in morning, 2012 October](https://commons.wikimedia.org/wiki/File:Frosty_Raftsundet_landscape_with_Trolltindan_in_morning,_2012_October.JPG) by Ximonic (Simo Räsänen), CC BY-SA 3.0
+- [Iceland's Mid-Atlantic Ridge during snow](https://commons.wikimedia.org/wiki/File:Iceland%27s_Mid-Atlantic_Ridge_during_snow.jpg) by This work taken by Bar Harel. If you want to reuse it outside Wikimedia Foundation projects, please credit me as photographer: place the notice«© Bar Harel, CC BY-SA 4.0, Wikimedia Commons»either below the photo, or the way it is visible after clicking on the photo., CC BY-SA 4.0
+- [Ingushetia, Russia, Armkhi, Ingush tower](https://commons.wikimedia.org/wiki/File:Ingushetia,_Russia,_Armkhi,_Ingush_tower.jpg) by Vyacheslav Argenberg, CC BY 4.0
+- [Landscape Arnisee-region](https://commons.wikimedia.org/wiki/File:Landscape_Arnisee-region.JPG) by Simon Koopmann, CC BY-SA 2.5
+- [Landscape in Peyriac-de-Mer, february 2018 (05)](https://commons.wikimedia.org/wiki/File:Landscape_in_Peyriac-de-Mer,_february_2018_(05).jpg) by Christian Ferrer, CC BY 4.0
+- [Landscape of Luang Prabang with a temporary wooden footbridge](https://commons.wikimedia.org/wiki/File:Landscape_of_Luang_Prabang_with_a_temporary_wooden_footbridge.jpg) by Basile Morin, CC BY-SA 4.0
+- [Landscape with mountains, green paddy fields and bamboo footbridge, in the evening, in Vang Vieng](https://commons.wikimedia.org/wiki/File:Landscape_with_mountains,_green_paddy_fields_and_bamboo_footbridge,_in_the_evening,_in_Vang_Vieng.jpg) by Basile Morin, CC BY-SA 4.0
+- [Mountain Peak, Alaska (1999)](https://commons.wikimedia.org/wiki/File:Mountain_Peak,_Alaska_(1999).jpg) by Godot13, CC BY-SA 4.0
+- [Mountain and tundra landscape in Ivvavik National Park, YT](https://commons.wikimedia.org/wiki/File:Mountain_and_tundra_landscape_in_Ivvavik_National_Park,_YT.jpg) by Daniel Case, CC BY-SA 3.0
+- [Mountain landscape, Weathering and erosion in glacial valley, Ergaki, Sayan Mountains, Siberia](https://commons.wikimedia.org/wiki/File:Mountain_landscape,_Weathering_and_erosion_in_glacial_valley,_Ergaki,_Sayan_Mountains,_Siberia.jpg) by Vyacheslav Argenberg, CC BY 4.0
+- [Mountain landscape above cultivated slopes near Schenna - 2026-09-16 - DSC09902](https://commons.wikimedia.org/wiki/File:Mountain_landscape_above_cultivated_slopes_near_Schenna_-_2026-09-16_-_DSC09902.jpg) by NorbertNagel, CC BY-SA 4.0
+- [Mountain landscape in Khan Tengri Nature Park, Tien Shan - Aerial View](https://commons.wikimedia.org/wiki/File:Mountain_landscape_in_Khan_Tengri_Nature_Park,_Tien_Shan_-_Aerial_View.jpg) by Maryliflower, CC BY-SA 4.0
+- [Mountain massif of Fjølhaugen at Knutevika in Senja, Troms, Norway, 2015 September](https://commons.wikimedia.org/wiki/File:Mountain_massif_of_Fj%C3%B8lhaugen_at_Knutevika_in_Senja,_Troms,_Norway,_2015_September.jpg) by Ximonic (Simo Räsänen), CC BY-SA 3.0
+- [Mountains in snow, Mountain lake, Chola Valley, Nepal, Himalayas](https://commons.wikimedia.org/wiki/File:Mountains_in_snow,_Mountain_lake,_Chola_Valley,_Nepal,_Himalayas.jpg) by Vyacheslav Argenberg, CC BY 4.0
+- [Nuluujaak Mountain](https://commons.wikimedia.org/wiki/File:Nuluujaak_Mountain.jpg) by The Cosmonaut, CC BY-SA 2.5 ca
+- [Semi-desert landscape in the mountains of Russian Altai](https://commons.wikimedia.org/wiki/File:Semi-desert_landscape_in_the_mountains_of_Russian_Altai.jpg) by Alexandr frolov, CC BY-SA 4.0
+- [Sheep Slot Rapids and mountain landscape, Ivvavik National Park, YT](https://commons.wikimedia.org/wiki/File:Sheep_Slot_Rapids_and_mountain_landscape,_Ivvavik_National_Park,_YT.jpg) by Daniel Case, CC BY-SA 3.0
+- [Sunlight and stormy sky over the mountains and paddy fields in Vang Vieng, Laos](https://commons.wikimedia.org/wiki/File:Sunlight_and_stormy_sky_over_the_mountains_and_paddy_fields_in_Vang_Vieng,_Laos.jpg) by Basile Morin, CC BY-SA 4.0
+- [Tundra and mountain landscape near Firth River and Wolf Creek confluence, Ivvavik National Park, YT](https://commons.wikimedia.org/wiki/File:Tundra_and_mountain_landscape_near_Firth_River_and_Wolf_Creek_confluence,_Ivvavik_National_Park,_YT.jpg) by Daniel Case, CC BY-SA 3.0
+- [Tundra landscape with mountain, Ivvavik National Park, YT](https://commons.wikimedia.org/wiki/File:Tundra_landscape_with_mountain,_Ivvavik_National_Park,_YT.jpg) by Daniel Case, CC BY-SA 3.0
+- [Vihren & Kutelo Pirin Mountains Bulgaria 2025](https://commons.wikimedia.org/wiki/File:Vihren_%26_Kutelo_Pirin_Mountains_Bulgaria_2025.jpg) by kallerna, CC BY-SA 4.0
+- [Water reflection of a landscape with colorful sky and karst mountains in a paddy field at sunset Vang Vieng Laos](https://commons.wikimedia.org/wiki/File:Water_reflection_of_a_landscape_with_colorful_sky_and_karst_mountains_in_a_paddy_field_at_sunset_Vang_Vieng_Laos.jpg) by Basile Morin, CC BY-SA 4.0
+- [Water reflection of karst mountains at golden hour in Vang Vieng Laos (panoramic)](https://commons.wikimedia.org/wiki/File:Water_reflection_of_karst_mountains_at_golden_hour_in_Vang_Vieng_Laos_(panoramic).jpg) by Basile Morin, CC BY-SA 4.0
+- [Water reflection of the mountains of Vang Vieng with crepuscular rays](https://commons.wikimedia.org/wiki/File:Water_reflection_of_the_mountains_of_Vang_Vieng_with_crepuscular_rays.jpg) by Basile Morin, CC BY-SA 4.0
+- [Zagedan Ridge, Zagedan Valley, Caucasus Mountains, Karachay-Cherkessia](https://commons.wikimedia.org/wiki/File:Zagedan_Ridge,_Zagedan_Valley,_Caucasus_Mountains,_Karachay-Cherkessia.jpg) by Vyacheslav Argenberg, CC BY 4.0
+
+The example photo (`example.jpg`) is [Ergaki, Mountain lake Skazka](https://commons.wikimedia.org/wiki/File:Ergaki,_Mountain_lake_Skazka,_Rock_formations,_Sayan_Mountains,_Russia.jpg) by Vyacheslav Argenberg, CC BY 4.0, cropped, with the phone interface added.
+
+Other sources:
+
+- People: thispersondoesnotexist.com (AI-generated, not real people)
+- Anime characters: AniList
+- Blok Ekipa: TheTVDB. Kapitan Bomba: TheTVDB and naEKRANIE.pl
+- Disney characters and football club crests: Wikipedia
+- Page icons: Material Symbols (Google, Apache 2.0)
+- Status bar icons: Samsung One UI, Android Open Source Project, Simple Icons
+- Font: Roboto
+
+Characters, crests, logos and Samsung icons belong to their owners.
+
+## Phones from other years
+
+The status bar icons, navigation buttons, emoji and fonts are taken from real phone software. They belong to their makers and are not covered by this project.
+
+- Android 2.3.7, 4.3.1, 4.4.4, 5.1.1, 7.1.2, 8.1, 9, 12.1 and 14: [Android's source code](https://android.googlesource.com/platform/frameworks/base/), Apache 2.0
+- Samsung Galaxy S III (4.3), S4 (5.0.1), S6 (7.0), S8 (8.0) and S24 (14), Huawei Y336 (4.4) and P40 (EMUI 11), LG G2 (5.0.2), Xiaomi Redmi Note 5 (MIUI 10) and Google Pixel (8.1): system files from the [firmware archive at dumps.tadiphone.dev](https://dumps.tadiphone.dev/dumps/)
+- Android emoji: [Noto Emoji](https://github.com/googlefonts/noto-emoji) and Android's own font files. Samsung and LG emoji: the phones above
+- Fonts: Droid Sans (Apache 2.0), [Roboto Condensed](https://github.com/google/fonts/tree/main/ofl/robotocondensed) and [Google Sans](https://github.com/google/fonts/tree/main/ofl/googlesans) (OFL), and Samsung's Choco Cooky, Cool Jazz and Rosemary
+- Messenger icon and Facebook's solid buttons: Messenger for Android, July 2016. Reactions: Facebook for Android 107 (December 2016). Outlined buttons: Facebook for Android 232 (2019)
+- Pou's status bar icons: Pou for Android. Pokémon GO's: versions 0.63.4 (2017) and 0.143.0 (2019)
+
+Not exact: Huawei's sideways battery comes from the P40, because no files from a 2016 or 2017 Huawei were found. The Redmi's emoji are Android's.
+
+## Huawei P40 Lite, Facebook extras and newer profile pictures
+
+- Huawei P40 Lite: icons from Huawei's own system software (EMUI); battery outline and all sizes from screenshots in the tabletowo.pl and android.com.pl reviews (2020)
+- Facebook's flower reaction: Facebook, picture from siecledigital.fr (May 2016). French flag filter: colours measured on Facebook's own picture (November 2015)
+- Telephone picture: supplied by the site's owner, original source unknown
+
+Historical people, from Wikimedia Commons, cropped and resized:
+
+- [Albert Einstein Head cleaned.jpg](https://commons.wikimedia.org/wiki/File:Albert_Einstein_Head_cleaned.jpg) by Oren Jack Turner, Public domain
+- [Che Guevara - Guerrillero Heroico by Alberto Korda.jpg](https://commons.wikimedia.org/wiki/File:Che_Guevara_-_Guerrillero_Heroico_by_Alberto_Korda.jpg) by Alberto Korda, restored by Adam Cuerden, Public domain
+- [FDR-1944-Campaign-Portrait (3x4 retouched, cropped).jpg](https://commons.wikimedia.org/wiki/File:FDR-1944-Campaign-Portrait_(3x4_retouched,_cropped).jpg) by Leon Perskie, CC BY 2.0
+- [Fidel Castro Montreal 1959 1.jpg](https://commons.wikimedia.org/wiki/File:Fidel_Castro_Montreal_1959_1.jpg) by Photographie prise pour le journal La Presse par le photographe René Bénard (1925-2003). See also this discussion about, Public domain
+- [Gen. Wojciech Jaruzelski 13 grudnia 1981.JPG](https://commons.wikimedia.org/wiki/File:Gen._Wojciech_Jaruzelski_13_grudnia_1981.JPG) by Original: Unknown authorUnknown authorDerivative work: TharonXX, Public domain
+- [Hitler portrait crop (cropped)(2).jpg](https://commons.wikimedia.org/wiki/File:Hitler_portrait_crop_(cropped)(2).jpg) by Heinrich Hoffmann, CC BY-SA 3.0 de
+- [Jacques-Louis David - The Emperor Napoleon in His Study at the Tuileries - Google Art Project.jpg](https://commons.wikimedia.org/wiki/File:Jacques-Louis_David_-_The_Emperor_Napoleon_in_His_Study_at_the_Tuileries_-_Google_Art_Project.jpg) by Jacques-Louis David, Public domain
+- [Józef Piłsudski (-1930).jpg](https://commons.wikimedia.org/wiki/File:J%C3%B3zef_Pi%C5%82sudski_(-1930).jpg) by Unknown authorUnknown author, Public domain
+- [Karl G Schweikart - Tadeusz Kościuszko (ÖaL).jpg](https://commons.wikimedia.org/wiki/File:Karl_G_Schweikart_-_Tadeusz_Ko%C5%9Bciuszko_(%C3%96aL).jpg) by Karl Gottlieb Schweikart, Public domain
+- [Karl Marx by John Jabez Edwin Mayall 1875 - Restored.png](https://commons.wikimedia.org/wiki/File:Karl_Marx_by_John_Jabez_Edwin_Mayall_1875_-_Restored.png) by John Jabez Edwin Mayall, Public domain
+- [Lenin in 1920 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Lenin_in_1920_(cropped).jpg) by Unknown, presumably official, Public domain
+- [Leonid Brezhnev, Staatshoofden, portretten, Bestanddeelnr 925-6564 (cropped)(2).jpg](https://commons.wikimedia.org/wiki/File:Leonid_Brezhnev,_Staatshoofden,_portretten,_Bestanddeelnr_925-6564_(cropped)(2).jpg) by Vladimir Musaelyan, CC0
+- [Mao Zedong 1950 Portrait (3x4 cropped)(2).jpg](https://commons.wikimedia.org/wiki/File:Mao_Zedong_1950_Portrait_(3x4_cropped)(2).jpg) by Chen Zhengqing (1917–1966), Public domain
+- [Mussolini mezzobusto.jpg](https://commons.wikimedia.org/wiki/File:Mussolini_mezzobusto.jpg) by unknown, Public domain
+- [Nicholas II, Russian Emperor (cropped 2).jpg](https://commons.wikimedia.org/wiki/File:Nicholas_II,_Russian_Emperor_(cropped_2).jpg) by Unknown author (originally uploaded to Wikimedia Commons on 22 August 2012 by Peruanec), Public domain
+- [Otto von Bismarck 1885 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Otto_von_Bismarck_1885_(cropped).jpg) by Unknown authorUnknown author, Public domain
+- [Rasputin PA.jpg](https://commons.wikimedia.org/wiki/File:Rasputin_PA.jpg) by Unknown authorUnknown author, Public domain
+- [Sir Winston Churchill - 19086236948 (restored).jpg](https://commons.wikimedia.org/wiki/File:Sir_Winston_Churchill_-_19086236948_(restored).jpg) by unknown, Public domain
+- [StalinCropped1943.jpg](https://commons.wikimedia.org/wiki/File:StalinCropped1943.jpg) by Franklin D. Roosevelt Library Public Domain Photographs, Public domain
+- [Tesla circa 1890.jpeg](https://commons.wikimedia.org/wiki/File:Tesla_circa_1890.jpeg) by Napoleon Sarony, Public domain
+
+Footballers, from Flickr, cropped and resized ("nc" means no commercial use):
+
+- [Cristiano Ronaldo free Kick](https://www.flickr.com/photos/37547921@N04/5628102187) by Jan S0L0, CC by-sa 2.0
+- [Aviso del golpe](https://www.flickr.com/photos/56696688@N07/13457484115) by El fútbol de Gabriel, CC by-nc-sa 2.0
+- [Man Utd V Dynamo Kiev](https://www.flickr.com/photos/90074625@N00/1922339925) by gordonflood.com, CC by-nc-sa 2.0
+- [Messi](https://www.flickr.com/photos/60326260@N03/7081014385) by Carlos RM, CC by 2.0
+- [Messi](https://www.flickr.com/photos/60326260@N03/6934943948) by Carlos RM, CC by 2.0
+- [90410932](https://www.flickr.com/photos/144133323@N08/32399373512) by Beticismo.net, CC by-nc-sa 2.0
+- [Neymar, Brazil forward, controlling the ball in midfield](https://www.flickr.com/photos/60179301@N00/42518456084) by Ben Sutherland, CC by 2.0
+- [Alan Hutton and Neymar](https://www.flickr.com/photos/7332125@N04/5575029223) by Ronnie Macdonald, CC by 2.0
+- [Neymar / David Luiz](https://www.flickr.com/photos/32279598@N02/20949135259) by Nathan Congleton, CC by-nc-sa 2.0
+- [10663064-026](https://www.flickr.com/photos/65390719@N04/37020737552) by rscanderlecht, CC by-nc-sa 2.0
+- [10663064-019](https://www.flickr.com/photos/65390719@N04/36794811960) by rscanderlecht, CC by-nc-sa 2.0
+
+The ministranci group's pictures, from Wikimedia Commons, cropped and resized:
+
+- [02014 Divine Mercy church in Mymoń.JPG](https://commons.wikimedia.org/wiki/File:02014_Divine_Mercy_church_in_Mymo%C5%84.JPG) by Silar, CC BY-SA 4.0
+- [20110917 Krakow Kosciol Mariacki 0306.jpg](https://commons.wikimedia.org/wiki/File:20110917_Krakow_Kosciol_Mariacki_0306.jpg) by Jakub Hałun, CC BY-SA 4.0
+
+The NFC and USB tethering icons are from the phones' own software (Samsung, LG, Huawei, Xiaomi) and Android's source code.
+
+The 2013 chat head pictures are from Facebook 3.1 for Android.
