@@ -255,10 +255,12 @@ $("editFace").onclick = () => { showFaces(); $("faces").showModal(); $("faces").
 addEventListener("resize", () => { if (cropping) drawCrop(); });
 
 // Opens without internet too, once it has been opened here. The first visit isn't seen by offline.js, so it gets the list.
+// The places a phone lies on take about 1 MB each: they are kept once they were used, only the tablecloth from the start.
 if ("serviceWorker" in navigator && isSecureContext && location.protocol.startsWith("http")) {
+  const cameBefore = navigator.serviceWorker.controller; // asked now: offline.js takes this page over as soon as it runs
   navigator.serviceWorker.register("offline.js").then(() => navigator.serviceWorker.ready).then(({ active }) => {
-    if (navigator.serviceWorker.controller) return;
+    if (cameBefore) return;
     const files = [...document.querySelectorAll("script[src], link[href], img[src]")].map(node => node.src || node.href).filter(url => url.startsWith(location.origin));
-    active.postMessage(["./", ...Object.keys(SURFACE_NAMES).map(id => `surfaces/${id}.js`), ...[...SCANS, "hand", ...new Set(Object.values(FRONTS).flatMap(front => front.art ? `front-${front.art.name}` : []))].map(id => `glass/${id}.js`), ...new Set(files)]);
+    active.postMessage(["./", ...["cloth", ...Object.keys(HELD_IN).filter(id => !ONLY_PIECES.includes(id))].map(id => `surfaces/${id}.js`), ...Object.keys(HELD_IN).filter(id => !ONLY_PIECES.includes(id)).map(id => `surfaces/${id}-sharp.js`), ...[...SCANS, "hand", ...new Set(Object.values(FRONTS).flatMap(front => front.art ? `front-${front.art.name}` : []))].map(id => `glass/${id}.js`), ...new Set(files)]);
   }).catch(() => {}); // works online only
 }

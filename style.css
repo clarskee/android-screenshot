@@ -110,7 +110,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 48px; }
 #viewer :focus-visible { outline-color: #fff; }
 .viewTop { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 8px 0 16px; }
 #stage { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 0; }
-#large { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 100px); max-height: 100%; object-fit: contain; }
+#large, #live, #asBefore { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 100px); max-height: 100%; object-fit: contain; }
 #viewer .tools { justify-content: center; padding: 6px; }
 
 /* How worn the pictures are: the setting people change most, so it is always in view */
@@ -119,37 +119,114 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 48px; }
 #wear input { flex: 1 1 200px; height: 32px; margin: 0; }
 .rerunning { cursor: progress; }
 
-/* Editing one screenshot, beside it */
-#edit { position: absolute; z-index: 1; inset: 0 0 0 auto; width: 340px; overflow-y: auto; padding: 0 16px 24px; background: #fff; color: var(--ink); }
-#edit > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; margin-right: -8px; padding: 6px 0; background: #fff; }
-#edit h2 { margin-right: auto; font-size: 18px; font-weight: 500; }
-#edit h3 { margin: 12px 0 6px; font-size: 14px; font-weight: 500; color: var(--accent); }
-#edit label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
-#edit label > :is(input:not([type=checkbox]), select) { width: 210px; min-width: 0; min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background-color: #fff; color: inherit; font: inherit; }
-#edit select { padding-right: 32px; }
-#edit .knob { min-height: 44px; }
-#edit .knob > span { flex: 0 0 116px; }
-#edit .knob > input { flex: 1; width: auto; padding: 0; border: 0; accent-color: var(--accent); }
-#edit .knob > output { flex: 0 0 32px; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
-#snapKnobs .buttons { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 -8px; }
-#edit label.off { flex-wrap: wrap; align-content: center; gap: 0 12px; padding: 4px 0; color: var(--soft); }
-#edit label.off > :is(input, select) { opacity: .45; }
-#edit label small { flex-basis: 100%; }
-#edit label small:empty { display: none; }
-#edit input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
-#edit :focus-visible { outline-color: var(--accent); }
+/* Editing one screenshot: the picture on the dark side, the panel beside it (below it on a phone) */
+#edit { position: absolute; z-index: 1; inset: 0 0 0 auto; display: flex; flex-direction: column; width: 400px; background: #fff; color: var(--ink); }
+#viewer.editing > :not(#edit) { margin-right: 400px; }
+#viewer.editing > :is(.viewTop, .tools) { display: none; }
+#editBar { display: flex; align-items: center; min-height: 52px; padding: 0 4px; }
+#editBar button { min-width: 44px; min-height: 44px; justify-content: center; }
+#editRedo svg { transform: scaleX(-1); }
+#compare { margin: 0 auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+#editClose { font-weight: 500; }
+#stage.comparing > :is(#large, #live) { display: none; }
+#viewer.editing #stage { padding-bottom: 12px; }
+#stage { position: relative; }
+#stage.aiming { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#stage.aiming:active { cursor: grabbing; }
+#stage.aiming > img { -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }
+#hint { position: absolute; bottom: 20px; left: 50%; width: max-content; max-width: calc(100% - 24px); padding: 6px 12px; background: rgb(0 0 0 / .75); font-size: 14px; text-align: center; transform: translateX(-50%); pointer-events: none; }
+#stage.hitting { cursor: crosshair; }
+#making { pointer-events: none; width: min(400px, 100%); margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: #fff; color: var(--ink); font-size: 14px; line-height: 1.35; box-shadow: 0 2px 14px rgb(0 0 0 / .28); }
+#stage #making { position: absolute; z-index: 3; left: 50%; bottom: 12px; width: min(400px, calc(100% - 24px)); margin: 0; transform: translateX(-50%); }
+#making b { display: block; margin-bottom: 8px; font-size: 15px; }
+#making ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#making li { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; color: var(--soft); }
+#making li.now { color: var(--ink); font-weight: 600; }
+#making li em { font-style: normal; font-variant-numeric: tabular-nums; }
+#making li small { grid-column: 1 / -1; font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+#making li.now::after { content: ""; grid-column: 1 / -1; height: 4px; margin-top: 4px; border-radius: 2px; background: linear-gradient(var(--accent), var(--accent)) 0 / calc(var(--part) * 100%) 100% no-repeat var(--line); }
+#making p { margin: 10px 0 0; font-size: 12px; color: var(--soft); overflow-wrap: anywhere; }
+#making p:empty, #making small:empty, #making b[hidden] { display: none; }
+#rings .ring { position: absolute; justify-content: center; width: 44px; min-height: 44px; margin: -22px; padding: 0; background: none; touch-action: none; cursor: grab; }
+#viewer #rings .ring:hover:enabled { background: none; }
+#rings .ring::before { content: ""; width: 24px; height: 24px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1.5px #000; }
+#rings .ring[aria-pressed=true]::before { width: 32px; height: 32px; border-color: #19c9b1; }
+#hitActs { padding: 4px 0 12px; }
+#focusRing { position: absolute; width: 64px; height: 64px; margin: -32px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .6); pointer-events: none; }
+#angles { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+#angles::-webkit-scrollbar { display: none; }
+#angles button { flex: none; border: 1px solid var(--line); padding: 0 12px; font-size: 15px; }
+#angles [aria-pressed=true] { border-color: var(--accent); background: #e0f2f1; color: #00594f; }
+#focusNow { flex: 1; color: var(--soft); }
+.finding #angles { display: none; }
+#find, #tabs { flex: none; border-bottom: 1px solid var(--line); }
+#find { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 16px; }
+#find > svg { color: var(--soft); }
+#find input { flex: 1; min-width: 0; height: 52px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; }
+#find input::-webkit-search-cancel-button { display: none; }
+#find button { width: 44px; min-height: 44px; }
+#tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs button { flex: 1 0 auto; justify-content: center; min-height: 52px; padding: 0 6px; border: solid transparent; border-width: 3px 0; color: var(--soft); font-size: 14.5px; }
+#tabs [aria-selected=true] { border-bottom-color: var(--accent); color: var(--accent); font-weight: 500; }
+#editBody { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px max(24px, env(safe-area-inset-bottom)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.group { padding-bottom: 6px; border-top: 1px solid var(--line); }
+.pane > .group:first-child, .offer[hidden] + .group { border: 0; }
+.head { display: flex; align-items: center; min-height: 52px; margin-right: -10px; }
+.head h3 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; }
+.head .photo { display: flex; }
+.head button { gap: 6px; color: var(--accent); font-size: 15px; }
+.head button svg { width: 20px; height: 20px; }
+.head .lock { min-width: 76px; justify-content: center; }
+.head .lock[aria-pressed=true], #viewer #edit .lock[aria-pressed=true]:hover { background: var(--accent); color: #fff; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+.row > :is(label, span:first-child) { flex: 0 0 112px; line-height: 1.2; overflow-wrap: break-word; }
+.row > :is(select, input:not([type=range], [type=checkbox])) { flex: 1; min-width: 0; width: 0; height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background-color: #fff; color: inherit; font: inherit; text-overflow: ellipsis; }
+.row > select { padding-right: 28px; }
+.row > input[type=range] { flex: 1; width: 0; min-width: 0; height: 44px; margin: 0; }
+.row > input[type=checkbox] { width: 24px; height: 24px; margin: 0 auto 0 0; }
+.row > input[type=color] { padding: 4px; }
+.back { flex: none; justify-content: center; width: 44px; margin-right: -10px; padding: 0; color: var(--accent); }
+.back svg { width: 20px; height: 20px; }
+.row > .val { flex: 0 0 58px; justify-content: flex-end; gap: 2px; margin: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+.val:disabled { opacity: 1; }
+.val:not(.changed) svg { display: none; }
+.row > .val.changed { color: var(--accent); font-weight: 500; }
+#editFace { flex: 1; min-width: 0; padding: 0; color: var(--accent); font-weight: 500; }
+#editFace img { width: 40px; height: 40px; border-radius: 50%; }
+.row small { flex-basis: 100%; color: var(--soft); }
+.row small:empty, .miss, #edit:not(.finding) .row.off, .finding :is(.offer, .acts, .save, .plain, details, #liquidSay) { display: none; }
+.row.off { flex-wrap: wrap; padding: 6px 0; }
+.row.off > :is(select, input, button) { display: none; }
+.row.off > :is(label, span:first-child) { flex-basis: 100%; }
+.finding .pane::before { content: attr(data-name); display: block; padding-top: 14px; color: var(--soft); font-size: 14px; }
+.finding .group { border: 0; padding: 0; }
+.finding .head { min-height: 44px; }
+.finding .pane + .pane { border-top: 1px solid var(--line); }
+.more { width: 100%; padding: 0; color: var(--accent); font-weight: 500; }
+.more small { overflow: hidden; color: var(--soft); font-size: 14px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+:is(.acts, .save, .offer) button { flex: 1; justify-content: center; border: 1px solid var(--accent); color: var(--accent); font-weight: 500; white-space: nowrap; }
+.end { margin-top: 6px; border-top: 1px solid var(--line); }
+.offer { display: flex; flex-direction: column; gap: 14px; padding: 20px 0; }
+.save { display: flex; gap: 8px; padding: 8px 0; }
+.save input { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; font: inherit; }
+.plain { padding: 0; color: var(--accent); font-weight: 500; }
+#liquid summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+#liquid textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 0; font: 16px/1.4 monospace; resize: vertical; }
+#liquid pre { margin: 0 0 8px; overflow-x: auto; font: 12px/1.5 monospace; }
+#liquidSay { margin: 4px 0; font-size: 14px; color: var(--soft); }
+#liquidSay.bad { color: #b3261e; }
+#edit :focus-visible { outline-color: var(--accent); outline-offset: -2px; }
 #viewer #edit button:hover:enabled { background: rgb(0 0 0 / .07); }
 #route, #addRoute { display: flex; flex-wrap: wrap; gap: 6px; }
 #routeEmpty { color: var(--soft); }
 #addRoute { margin-top: 8px; }
-#addRoute button { min-height: 40px; color: var(--accent); font-weight: 500; }
-.chip { min-height: 40px; background: #e0f2f1; }
+#addRoute button { min-height: 44px; color: var(--accent); font-weight: 500; }
+.chip { min-height: 44px; background: #e0f2f1; }
 .chip::after { content: "×"; font-size: 20px; line-height: 1; }
-#viewer.editing > :not(#edit) { margin-right: 340px; }
 
 /* Choosing and cropping a profile picture */
-#editFace { min-height: 44px; margin-right: -10px; color: var(--accent); font-weight: 500; }
-#editFace img { width: 40px; height: 40px; border-radius: 50%; }
 #faces { width: 440px; max-width: 100vw; max-height: min(760px, 100dvh); padding: 0; border: 0; background: #fff; color: var(--ink); overscroll-behavior: contain; }
 #faces::backdrop { background: rgb(0 0 0 / .6); }
 #faces > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; min-height: 56px; padding: 0 8px 0 16px; background: #fff; }
@@ -213,7 +290,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 48px; }
   .actions .icon:nth-of-type(2) { display: none; } /* "own phone" is in the full view */
   .viewTop { padding-top: env(safe-area-inset-top); }
   #stage { position: relative; }
-  #large { max-width: 100%; }
+  #large, #live, #asBefore { max-width: 100%; }
   #previous, #next { display: none; } /* swipe */
   #phones { grid-template-columns: 1fr 1fr; gap: 0 8px; }
   .phone:not(.single) .grid { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -225,10 +302,17 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 48px; }
   #viewer .tools { display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   #viewer .tools button { flex-direction: column; justify-content: center; gap: 0; min-height: 52px; padding: 2px; font-size: 13px; }
   /* The picture stays visible above the fields */
-  #edit { inset: auto 0 0; width: 100%; height: 52dvh; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  #edit { inset: auto 0 0; width: 100%; height: 54dvh; }
   #viewer.editing > :not(#edit) { margin-right: 0; }
-  #viewer.editing #stage { flex: none; height: calc(48dvh - 60px); }
-  #viewer.editing .tools { display: none; }
-  #edit label > :is(input:not([type=checkbox]), select) { width: 60%; }
+  #editBar { padding-top: env(safe-area-inset-top); }
+  #viewer.editing #stage { flex: none; height: calc(46dvh - 52px - env(safe-area-inset-top)); padding-bottom: 6px; }
+  #tabs button { min-height: 48px; }
   #wear { padding: 10px 8px 0; }
 }
+#saveSize { width: min(360px, calc(100vw - 32px)); padding: 16px 0 8px; border: 0; background: #fff; color: var(--ink); }
+#saveSize::backdrop { background: rgb(0 0 0 / .5); }
+#saveSize h2 { margin: 0 16px 8px; font-size: 18px; font-weight: 500; }
+#saveSize button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; width: 100%; min-height: 56px; margin: 0; padding: 8px 16px; text-align: left; }
+#saveSize button strong { font-weight: 500; }
+#saveSize button span { font-size: 14px; opacity: .75; }
+#sizeRow.none, #modeRow.none { display: none; }

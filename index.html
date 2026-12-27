@@ -24,6 +24,7 @@
   <symbol id="i-left" viewBox="0 0 24 24"><path fill="currentColor" d="m14 18l-6-6l6-6l1.4 1.4l-4.6 4.6l4.6 4.6z"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path fill="currentColor" d="M12.6 12L8 7.4L9.4 6l6 6l-6 6L8 16.6z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path fill="currentColor" d="M7 19v-2h7.1q1.575 0 2.738-1T18 13.5T16.838 11T14.1 10H7.8l2.6 2.6L9 14L4 9l5-5l1.4 1.4L7.8 8h6.3q2.425 0 4.163 1.575T20 13.5t-1.737 3.925T14.1 19z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
   <symbol id="i-rerun" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22q-1.875 0-3.512-.712t-2.85-1.925t-1.925-2.85T3 13h2q0 2.925 2.038 4.963T12 20t4.963-2.037T19 13t-2.037-4.962T12 6h-.15l1.55 1.55L12 9L8 5l4-4l1.4 1.45L11.85 4H12q1.875 0 3.513.713t2.85 1.925t1.925 2.85T21 13t-.712 3.513t-1.925 2.85t-2.85 1.925T12 22"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path fill="currentColor" d="M5 19h1.425L16.2 9.225L14.775 7.8L5 17.575zm-2 2v-4.25L16.2 3.575q.3-.275.663-.425t.762-.15t.775.15t.65.45L20.425 5q.3.275.438.65T21 6.4q0 .4-.137.763t-.438.662L7.25 21zM19 6.4L17.6 5zm-3.525 2.125l-.7-.725L16.2 9.225z"/></symbol>
 </svg>
@@ -200,57 +201,257 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
     <span id="where"></span>
     <button type="button" class="icon" id="close" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
+  <div id="editBar" hidden>
+    <button type="button" class="icon" id="editUndo" aria-label="Undo" title="Undo" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg></button>
+    <button type="button" class="icon" id="editRedo" aria-label="Redo" title="Redo" disabled><svg aria-hidden="true"><use href="#i-undo"/></svg></button>
+    <button type="button" id="compare" title="Shows the picture as it was when you opened Edit" disabled>Hold to compare</button>
+    <button type="button" class="icon" id="findOpen" aria-label="Search the controls" title="Search the controls"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
+    <button type="button" id="editClose">Done</button>
+  </div>
   <div id="stage">
     <button type="button" class="icon" id="previous" aria-label="Previous" title="Previous"><svg aria-hidden="true"><use href="#i-left"/></svg></button>
     <img id="large" alt="">
+    <img id="asBefore" alt="The picture before editing" hidden>
+    <canvas id="live" aria-hidden="true" hidden></canvas>
+    <span id="focusRing" hidden></span>
+    <div id="rings"></div>
+    <p id="hint" hidden></p>
+    <div id="making" hidden><b role="status"></b><ol></ol><p></p></div>
     <button type="button" class="icon" id="next" aria-label="Next" title="Next"><svg aria-hidden="true"><use href="#i-right"/></svg></button>
   </div>
   <form id="edit" hidden aria-label="Edit this screenshot">
-    <header><h2>Edit</h2><button type="button" class="text" id="editReset">Back to random</button><button type="button" class="icon" id="editClose" aria-label="Close editing" title="Close editing"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
-    <label>Phone <select id="editPhone"></select></label>
-    <label>Date and time <input id="editTime" type="datetime-local"></label>
-    <label>Battery <input id="editBattery" type="number" min="1" max="100" inputmode="numeric"></label>
-    <label>Charging <input id="editCharging" type="checkbox"></label>
-    <label>Signal <select id="editSignal"><option value="1">1 of 4</option><option value="2">2 of 4</option><option value="3">3 of 4</option><option value="4">4 of 4</option></select></label>
-    <label>Wi-Fi <select id="editWifi"><option value="0">Off</option><option value="1">1 of 4</option><option value="2">2 of 4</option><option value="3">3 of 4</option><option value="4">4 of 4</option></select></label>
-    <label>Operator <input id="editCarrier" type="text" maxlength="40" autocomplete="off"></label>
-    <label>Message <input id="editMessage" type="text" placeholder="None" autocomplete="off"></label>
-    <label>Pop-up <input id="editBanner" type="text" placeholder="None" autocomplete="off"></label>
-    <label>Sender <input id="editName" type="text" maxlength="40" autocomplete="off"></label>
-    <label id="faceRow"><span>Profile picture</span><button type="button" id="editFace"><img id="faceNow" alt="" hidden><span>Change</span></button></label>
-    <label>Notification <select id="editSlide"><option value="no">Fully in</option><option value="yes">Halfway in</option></select></label>
-    <label>Shade <select id="editShade"><option value="no">Closed</option><option value="yes">Half pulled down</option></select></label>
-    <label>Volume <select id="editVolume"><option value="none">Not shown</option><option value="0">Silent</option><option value="25">Low</option><option value="50">Half</option><option value="75">High</option><option value="100">Full</option></select></label>
-    <label>Incoming call <input id="editCall" type="text" list="callers" placeholder="None" maxlength="40" autocomplete="off"></label>
-    <datalist id="callers"><option value="Mama"><option value="Numer prywatny"><option value="Daniel Wójcik"><option value="Śruba"><option value="Szef"><option value="Teściowa"><option value="Nie odbierać"></datalist>
-    <label>Alert RCB <input id="editRcb" type="text" list="alerts" placeholder="None" maxlength="306" autocomplete="off"></label>
-    <datalist id="alerts"></datalist>
-    <label>Battery warning <select id="editLow"><option value="no">Not shown</option><option value="yes">Shown</option></select></label>
-    <label>Toast <input id="editToast" type="text" list="toasts" placeholder="None" maxlength="90" autocomplete="off"></label>
-    <datalist id="toasts"></datalist>
-    <label>Previous screenshot <select id="editLastShot"><option value="no">Not shown</option><option value="yes">Shown</option></select></label>
-    <label>Blue light filter <select id="editTint"><option value="no">Off</option><option value="yes">On</option></select></label>
-    <label>Keyboard <select id="editKeyboard"><option value="no">Not shown</option><option value="yes">Shown</option></select></label>
-    <label>Scribble <select id="editScribble"></select></label>
-    <label>Open in <select id="editOpened"></select></label>
-    <label>Address <input id="editUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-    <label>Cropped badly <select id="editCrop"><option value="no">No</option><option value="yes">Yes</option></select></label>
-    <label>Screenshot of a screenshot <select id="editInside"><option value="no">No</option><option value="yes">Yes</option></select></label>
-    <label>Photo of the screen <select id="editSnapped"><option value="no">No</option><option value="yes">Yes</option></select></label>
-    <label>Place <select id="editSurface"></select></label>
-    <label>Its glass <select id="editGlass"></select></label>
-    <label>Hand <select id="editHand"><option value="yes">Holding it</option><option value="no">Not visible</option></select></label>
-    <label>Its case <select id="editCase"></select></label>
-    <label>Light <select id="editLight"><option value="day">Bright</option><option value="evening">Dim</option><option value="dark">Dark</option></select></label>
-    <label>Flash <select id="editFlash"><option value="no">Off</option><option value="yes">On</option></select></label>
-    <section id="snapKnobs" hidden aria-label="Adjust the photo">
-      <div class="buttons"><button type="button" class="text" id="snapAgain">Take it again</button><button type="button" class="text" id="breakAgain">Break it again</button><button type="button" class="text" id="knobsReset">Reset sliders</button></div>
-    </section>
-    <label>Watermark <select id="editMark"><option value="none">None</option></select></label>
-    <h3>Sent through</h3>
-    <div id="route"></div>
-    <p id="routeEmpty">Nothing yet: this is the phone's own file.</p>
-    <div id="addRoute"><button type="button" id="addMessenger">+ Messenger</button><button type="button" id="addFacebook">+ Facebook</button><button type="button" id="addSmall">+ Old phone (960 px)</button></div>
+    <div id="find" hidden><svg aria-hidden="true"><use href="#i-search"/></svg><input id="findText" type="search" placeholder="Search, for example “crack”" aria-label="Search the controls" autocomplete="off"><button type="button" class="icon" id="findClose" aria-label="Close search" title="Close search"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div id="tabs" role="tablist" aria-label="What to edit"><button type="button" role="tab" id="tab-phone" aria-controls="pane-phone">Phone</button><button type="button" role="tab" id="tab-screen" aria-controls="pane-screen">Screen</button><button type="button" role="tab" id="tab-messages" aria-controls="pane-messages">Messages</button><button type="button" role="tab" id="tab-camera" aria-controls="pane-camera">Camera</button><button type="button" role="tab" id="tab-place" aria-controls="pane-place">Place</button><button type="button" role="tab" id="tab-damage" aria-controls="pane-damage">Damage</button></div>
+    <div id="editBody">
+    <div class="pane" id="pane-phone" role="tabpanel" aria-labelledby="tab-phone" data-name="Phone" hidden>
+      <section class="group">
+        <div class="head"><h3>Phone</h3></div>
+        <div class="row" data-words="model telefon"><label for="editPhone">Phone</label><select id="editPhone"></select></div>
+        <div class="row" data-field="time" data-words="clock year godzina data"><label for="editTime">Date and time</label><input id="editTime" type="datetime-local"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row slider" data-field="battery" data-words="bateria procent"><label for="editBattery">Battery</label><input id="editBattery" type="range" min="1" max="100"><button type="button" class="val back" id="editBattery-now"></button></div>
+        <div class="row" data-field="charging" data-words="ladowanie ładowanie"><label for="editCharging">Charging</label><input id="editCharging" type="checkbox"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="extra" hidden>
+          <div class="row" data-field="signal" data-words="bars zasieg zasięg"><label for="editSignal">Signal</label><select id="editSignal"><option value="1">1 of 4</option><option value="2">2 of 4</option><option value="3">3 of 4</option><option value="4">4 of 4</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="wifi" data-words="wifi"><label for="editWifi">Wi-Fi</label><select id="editWifi"><option value="0">Off</option><option value="1">1 of 4</option><option value="2">2 of 4</option><option value="3">3 of 4</option><option value="4">4 of 4</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="carrier" data-words="network sieć siec"><label for="editCarrier">Operator</label><input id="editCarrier" type="text" maxlength="40" autocomplete="off"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        </div>
+        <button type="button" class="more" aria-expanded="false"></button>
+      </section>
+      <section class="group" id="itself">
+        <div class="head"><h3>The phone itself</h3></div>
+        <div class="row" data-field="snapCase" data-words="etui cover"><label for="editCase">Case</label><select id="editCase"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapCoat" data-words="etui"><label for="editCoat">Colour of the case</label><input id="editCoat" type="color"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapEdges" data-words="sides volume power usb sim jack przyciski boki"><label for="editEdges">Buttons and ports</label><select id="editEdges"><option value="no">Plain sides</option><option value="yes">Drawn</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapPaint" data-words="black white"><label for="editPaint">Colour of the phone</label><select id="editPaint"><option value="0">Dark</option><option value="1">Light</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapKeys" data-words="keys"><label for="editKeys">Button lights</label><select id="editKeys"><option value="off">Off</option><option value="on">On</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div data-knob="worn" data-words="edges old zużyty"></div>
+      </section>
+    </div>
+    <div class="pane" id="pane-screen" role="tabpanel" aria-labelledby="tab-screen" data-name="Screen" hidden>
+      <div class="acts"><button type="button" id="swapPicture">Swap picture</button><input id="swapFile" type="file" accept="image/*" hidden></div>
+      <section class="group">
+        <div class="head"><h3>On the screen</h3></div>
+        <div class="row" data-field="opened" data-words="app aplikacja website"><label for="editOpened">Open in</label><select id="editOpened"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="url" data-words="link website adres"><label for="editUrl">Address</label><input id="editUrl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="shade" data-words="notifications panel powiadomienia"><label for="editShade">Shade</label><select id="editShade"><option value="no">Closed</option><option value="yes">Half pulled down</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="volume" data-words="sound głośność glosnosc"><label for="editVolume">Volume</label><select id="editVolume"><option value="none">Not shown</option><option value="0">Silent</option><option value="25">Low</option><option value="50">Half</option><option value="75">High</option><option value="100">Full</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="keyboard" data-words="klawiatura"><label for="editKeyboard">Keyboard</label><select id="editKeyboard"><option value="no">Not shown</option><option value="yes">Shown</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="extra" hidden>
+          <div class="row" data-field="toast" data-words="toast"><label for="editToast">Small message at the bottom</label><input id="editToast" type="text" list="toasts" placeholder="None" maxlength="90" autocomplete="off"><datalist id="toasts"></datalist><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="low" data-words="low battery bateria"><label for="editLow">Battery warning</label><select id="editLow"><option value="no">Not shown</option><option value="yes">Shown</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="tint" data-words="night warm yellow"><label for="editTint">Blue light filter</label><select id="editTint"><option value="no">Off</option><option value="yes">On</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="lastShot"><label for="editLastShot">Previous screenshot</label><select id="editLastShot"><option value="no">Not shown</option><option value="yes">Shown</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="scribble" data-words="pen drawing bazgroły"><label for="editScribble">Scribble</label><select id="editScribble"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="mark" data-words="jbzd logo znak"><label for="editMark">Watermark</label><select id="editMark"><option value="none">None</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="crop"><label for="editCrop">Cropped badly</label><select id="editCrop"><option value="no">No</option><option value="yes">Yes</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div class="row" data-field="inside"><label for="editInside">Screenshot of a screenshot</label><select id="editInside"><option value="no">No</option><option value="yes">Yes</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        </div>
+        <button type="button" class="more" aria-expanded="false"></button>
+      </section>
+      <section class="group" data-field="passes" data-words="messenger facebook compression quality small">
+        <div class="head"><h3>Sent through</h3><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div id="route"></div>
+        <p id="routeEmpty">Nothing yet: this is the phone's own file.</p>
+        <div id="addRoute"><button type="button" id="addMessenger">+ Messenger</button><button type="button" id="addFacebook">+ Facebook</button><button type="button" id="addSmall">+ Old phone (960 px)</button></div>
+      </section>
+    </div>
+    <div class="pane" id="pane-messages" role="tabpanel" aria-labelledby="tab-messages" data-name="Messages" hidden>
+      <section class="group">
+        <div class="head"><h3>Message</h3></div>
+        <div class="row" data-field="message" data-words="messenger chat bubble wiadomość wiadomosc"><label for="editMessage">Message</label><input id="editMessage" type="text" placeholder="None" autocomplete="off"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="banner" data-words="notification powiadomienie"><label for="editBanner">Pop-up</label><input id="editBanner" type="text" placeholder="None" autocomplete="off"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="name" data-words="name nadawca"><label for="editName">Sender</label><input id="editName" type="text" maxlength="40" autocomplete="off"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="avatar" data-words="avatar face zdjęcie profilowe" id="faceRow"><span>Profile picture</span><button type="button" id="editFace"><img id="faceNow" alt="" hidden><span>Change</span></button><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="extra" hidden>
+          <div class="row" data-field="slide" data-words="halfway"><label for="editSlide">Notification</label><select id="editSlide"><option value="no">Fully in</option><option value="yes">Halfway in</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        </div>
+        <button type="button" class="more" aria-expanded="false"></button>
+      </section>
+      <section class="group">
+        <div class="head"><h3>Calls and alerts</h3></div>
+        <div class="row" data-field="call" data-words="phone dzwoni połączenie"><label for="editCall">Incoming call</label><input id="editCall" type="text" list="callers" placeholder="None" maxlength="40" autocomplete="off"><datalist id="callers"><option value="Mama"><option value="Numer prywatny"><option value="Daniel Wójcik"><option value="Śruba"><option value="Szef"><option value="Teściowa"><option value="Nie odbierać"></datalist><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="rcb" data-words="sms storm"><label for="editRcb">Alert RCB</label><input id="editRcb" type="text" list="alerts" placeholder="None" maxlength="306" autocomplete="off"><datalist id="alerts"></datalist><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+      </section>
+    </div>
+    <div class="pane" id="pane-camera" role="tabpanel" aria-labelledby="tab-camera" data-name="Camera" hidden>
+      <div class="offer"><p>This is a plain screenshot. These settings are for a photo of the screen.</p><button type="button" class="makePhoto">Make it a photo of the screen</button></div>
+      <div class="acts photo"><button type="button" id="snapAgain">Take it again</button></div>
+      <section class="group" data-part="angle">
+        <div class="head"><h3>Angle</h3></div>
+        <div id="angles" role="group" aria-label="Ready angles"></div>
+        <div data-knob="high" data-words="angle above from below orbit kąt"></div>
+        <div data-knob="side" data-words="angle orbit kąt"></div>
+        <div data-knob="turn" data-words="rotate obrót"></div>
+        <div data-knob="far" data-words="closer cm odległość"></div>
+        <div data-knob="near" data-words="closer bigger size"></div>
+        <div class="extra" hidden>
+          <div data-knob="left" data-words="position"></div>
+          <div data-knob="up" data-words="position"></div>
+          <div data-knob="tilt" data-words="tilt angle"></div>
+          <div data-knob="trim"></div>
+        </div>
+        <button type="button" class="more" aria-expanded="false"></button>
+      </section>
+      <section class="group" data-part="camera">
+        <div class="head"><h3>Camera</h3></div>
+        <div class="row" data-field="snapped" data-words="screenshot zdjęcie"><label for="editSnapped">Photo of the screen</label><select id="editSnapped"><option value="no">No</option><option value="yes">Yes</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapCamera" data-words="camera phone aparat iphone samsung nokia"><label for="editCamera">Taken with</label><select id="editCamera"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapSize" id="sizeRow" data-words="resolution megapixels MP 16:9 square rozdzielczość rozmiar"><label for="editSize">Photo size</label><select id="editSize"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapMode" id="modeRow" data-words="HDR night mode tryb nocny kilka zdjęć"><label for="editMode">Camera mode</label><select id="editMode"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapTrace" data-words="ray tracing path traced slow quality śledzenie promieni"><label for="editTrace">Drawn</label><select id="editTrace"><option value="no">Fast</option><option value="yes">Ray traced, slow</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapFocus" data-words="sharp tap ostrość"><span>Focused on</span><span id="focusNow"></span><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+                <div data-knob="blur" data-words="sharp focus blurry nieostre"></div>
+        <div data-knob="shake" data-words="blurry poruszone"></div>
+        <div data-knob="expose" data-words="dark light jasność"></div>
+        <div class="extra" hidden>
+          <div data-knob="grain" data-words="noise szum"></div>
+          <div data-knob="waves" data-words="moire"></div>
+          <div data-knob="bands" data-words="flicker"></div>
+          <div data-knob="glow" data-words="screen brightness dim bright nits"></div>
+          <div data-knob="bandAt" data-words=""></div>
+          <div data-knob="shakeWay" data-words="direction"></div>
+        </div>
+        <button type="button" class="more" aria-expanded="false"></button>
+      </section>
+    </div>
+    <div class="pane" id="pane-place" role="tabpanel" aria-labelledby="tab-place" data-name="Place" hidden>
+      <div class="offer"><p>This is a plain screenshot. These settings are for a photo of the screen.</p><button type="button" class="makePhoto">Make it a photo of the screen</button></div>
+      <section class="group" data-part="place">
+        <div class="head"><h3>Place</h3></div>
+        <div class="row" data-field="snapSurface" data-words="table cloth floor bed stół obrus miejsce background"><label for="editSurface">Where</label><select id="editSurface"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapHand" data-words="fingers ręka dłoń"><label for="editHand">Hand</label><select id="editHand"><option value="yes">Holding it</option><option value="no">Not visible</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapBeside" data-words="cup pen pencil glasses lighter clutter kubek filiżanka długopis okulary zapalniczka"><label for="editBeside">Next to it</label><select id="editBeside"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row" data-field="snapSide" data-words="left right"><label for="editSide">Which hand</label><select id="editSide"><option value="right">Right</option><option value="left">Left</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div data-knob="handUp" data-words="position"></div>
+        <div data-knob="lay" data-words="rotate lies angle"></div>
+        <div class="extra" hidden>
+          <div data-knob="layX" data-words="table cloth position"></div>
+          <div data-knob="layY" data-words="table cloth position"></div>
+        </div>
+        <button type="button" class="more" aria-expanded="false"></button>
+      </section>
+      <section class="group" data-part="light">
+        <div class="head"><h3>Light and room</h3></div>
+        <div class="row" data-field="snapLight" data-words="dark night evening światło"><label for="editLight">Light</label><select id="editLight"><option value="day">Bright</option><option value="evening">Dim</option><option value="dark">Dark</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div data-knob="room" data-words="lamp light światło"></div>
+        <div data-knob="warm" data-words="yellow colour"></div>
+        <div class="row" data-field="snapFlash" data-words="light lampa"><label for="editFlash">Flash</label><select id="editFlash"><option value="no">Off</option><option value="yes">On</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="extra" hidden>
+          <div data-knob="mirror" data-words="glare lamp odbicia"></div>
+          <div data-knob="you" data-words="reflection person"></div>
+          <div class="row" data-field="snapRoom" data-words="window lamp reflection okno"><label for="editRoom">Mirrored room</label><select id="editRoom"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div data-knob="roomX" data-words="window lamp mirror"></div>
+          <div data-knob="roomY" data-words="window lamp mirror"></div>
+          <div data-knob="lampTurn" data-words="lamp shadow"></div>
+          <div class="row" data-field="snapLamp" data-words="lamp warm"><label for="editLamp">Colour of the light</label><input id="editLamp" type="color"><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+          <div data-knob="flashX" data-words="position"></div>
+          <div data-knob="flashY" data-words="position"></div>
+        </div>
+        <button type="button" class="more" aria-expanded="false"></button>
+      </section>
+    </div>
+    <div class="pane" id="pane-damage" role="tabpanel" aria-labelledby="tab-damage" data-name="Damage" hidden>
+      <div class="offer"><p>This is a plain screenshot. These settings are for a photo of the screen.</p><button type="button" class="makePhoto">Make it a photo of the screen</button></div>
+      <div class="acts photo"><button type="button" id="breakAgain">Break it again</button></div>
+      <section class="group">
+        <div class="head"><h3>Glass</h3></div>
+        <div class="row" data-field="snapGlass" data-words="broken clean dirty cracked pęknięty szyba"><label for="editGlass">What happened to it</label><select id="editGlass"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+      </section>
+      <section class="group" data-part="cracks">
+        <div class="head"><h3>Cracks</h3></div>
+        <div data-knob="cracks" data-words="broken pęknięcia"></div>
+        <div class="row" data-field="snapCrack" data-words="corner edge stones shattered type"><label for="editCrack">How it broke</label><select id="editCrack"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div class="row slider" id="hitRow" data-words="hit size impact"><label for="hitSize">Size of this hit</label><input id="hitSize" type="range" min="15" max="100"><button type="button" class="val back" id="hitSize-now" disabled></button></div>
+        <div class="acts photo" id="hitActs"><button type="button" id="hitAdd">Add a hit</button><button type="button" id="hitRemove">Remove this hit</button></div>
+      </section>
+      <section class="group" data-part="dirt">
+        <div class="head"><h3>Dirt and scratches</h3></div>
+        <div data-knob="prints" data-words="grease dirty palce"></div>
+        <div data-knob="scratches" data-words="rysy"></div>
+        <div data-knob="crumbs" data-words="dust okruchy"></div>
+        <div class="extra" hidden>
+          <div data-knob="dirtX" data-words="position where"></div>
+          <div data-knob="dirtY" data-words="position where"></div>
+          <div data-knob="scratchX" data-words="position where"></div>
+          <div data-knob="scratchY" data-words="position where"></div>
+        </div>
+        <button type="button" class="more" aria-expanded="false"></button>
+      </section>
+      <section class="group" data-part="foil">
+        <div class="head"><h3>Foil</h3></div>
+        <div data-knob="film" data-words="protector folia"></div>
+        <div class="row" data-field="snapFoil" data-words="corner peeling"><label for="editFoil">Which corner</label><select id="editFoil"><option value="0">Upper left</option><option value="1">Upper right</option><option value="2">Lower left</option><option value="3">Lower right</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div data-knob="lift" data-words="peeling"></div>
+      </section>
+      <section class="group" data-part="display">
+        <div class="head"><h3>Broken display</h3></div>
+        <div data-knob="dead" data-words="lcd black wyświetlacz"></div>
+        <div class="row" data-field="snapBroken" data-words="lines black"><label for="editBroken">How</label><select id="editBroken"><option value="">Lines and black blots</option><option value="lines">Only lines</option><option value="blots">Only black blots</option></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div data-knob="deadX" data-words="position"></div>
+        <div data-knob="deadY" data-words="position"></div>
+      </section>
+      <section class="group" data-part="liquid" id="liquid">
+        <div class="head"><h3>Liquid</h3></div>
+        <div class="row" data-field="snapLiquid" data-words="water rain coffee wet woda kawa deszcz"><label for="liquidPreset">Liquid</label><select id="liquidPreset"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div id="liquidOn">
+          <div data-liquid="droplet_density"></div>
+          <div data-liquid="spread_radius"></div>
+          <div data-knob="wetX" data-words="position"></div>
+          <div data-knob="wetY" data-words="position"></div>
+          <div data-liquid="thickness"></div>
+          <div class="extra" hidden>
+            <div class="row"><label for="liquidMode">Pattern</label><select id="liquidMode"></select></div>
+            <div class="row"><label for="liquidTint">Colour</label><input id="liquidTint" type="color"></div>
+            <div id="liquidKnobs"></div>
+            <div class="save"><input id="liquidName" type="text" maxlength="40" placeholder="Name" aria-label="Name for this liquid" autocomplete="off"><button type="button" id="liquidSave">Save this liquid</button></div>
+            <button type="button" class="plain" id="liquidDelete" hidden>Delete this one</button>
+            <details>
+              <summary>Share it, or use somebody else's</summary>
+              <div class="acts"><button type="button" id="liquidDownload">Download file</button><button type="button" id="liquidUpload">Open file</button><button type="button" id="liquidCopy">Copy as text</button></div>
+              <input id="liquidFile" type="file" accept=".json,application/json" hidden>
+              <textarea id="liquidText" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Liquid as text" placeholder="Paste the text here"></textarea>
+              <div class="acts"><button type="button" id="liquidUse">Use this text</button></div>
+              <details><summary>What the text can say</summary><pre id="liquidSchema"></pre></details>
+            </details>
+          </div>
+          <button type="button" class="more" aria-expanded="false"></button>
+        </div>
+        <p id="liquidSay" role="status"></p>
+      </section>
+      <section class="group" data-part="layer" id="layer">
+        <div class="head"><h3></h3></div>
+        <div class="row" data-field="snapLayer" data-words="cola drink bottle spray spill napój butelka plama"><label for="layerPreset"></label><select id="layerPreset"></select><button type="button" class="back" hidden><svg aria-hidden="true"><use href="#i-undo"/></svg></button></div>
+        <div id="layerOn">
+          <div class="acts photo"><button type="button" id="layerAgain"></button></div>
+          <div class="row"><label for="layerType"></label><select id="layerType"></select></div>
+          <div class="extra" hidden><div id="layerKnobs"></div></div>
+          <button type="button" class="more" aria-expanded="false"></button>
+        </div>
+      </section>
+    </div>
+    <p id="findNone" hidden>Nothing is called that.</p>
+    <div class="acts end"><button type="button" id="knobsReset">Reset sliders</button><button type="button" id="editReset">Back to random</button></div>
+    </div>
   </form>
   <p id="tip" hidden>Touch and hold the picture, then choose Save to Photos.</p>
   <div class="tools">
@@ -265,6 +466,13 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
     <button type="button" id="viewDownload"><svg aria-hidden="true"><use href="#i-download"/></svg><span>Download</span></button>
     <button type="button" id="viewRemove"><svg aria-hidden="true"><use href="#i-delete"/></svg><span>Remove</span></button>
   </div>
+</dialog>
+
+<dialog id="saveSize" aria-labelledby="saveTitle">
+  <h2 id="saveTitle">Save in which size?</h2>
+  <button type="button" id="saveOriginal"><strong>Original</strong><span id="originalNote"></span></button>
+  <button type="button" id="saveSent"><strong>As sent in Messenger</strong><span>At most 2048 dots long, compressed again</span></button>
+  <button type="button" id="saveCancel">Cancel</button>
 </dialog>
 
 <dialog id="faces" aria-labelledby="facesTitle">
@@ -311,7 +519,20 @@ document.getElementById("files").onchange = () => { document.querySelector("#sta
 <script src="cracks.js"></script>
 <script src="dirt.js"></script>
 <script src="fronts.js"></script>
+<script src="shape.js"></script>
+<script src="finish.js"></script>
+<script src="sides.js"></script>
+<script src="liquid.js"></script>
+<script src="words/english.js"></script>
+<script src="words/polish.js"></script>
+<script src="layer-core.js"></script>
+<script src="layer.js"></script>
+<script src="layer-look.js"></script>
+<script src="cameras.js"></script>
+<script src="exifs.js"></script>
+<script src="exif.js"></script>
 <script src="snap.js"></script>
+<script src="tracer.js"></script>
 <script src="app.js"></script>
 <script src="picture.js"></script>
 </body>

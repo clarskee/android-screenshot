@@ -3,8 +3,8 @@
 // Browsers can't write a JPEG with chosen compression tables or with halved colour, which is
 // what Android, Messenger and Facebook all do. This baseline encoder can. It runs in workers.
 function jpegEncoder() {
-  const ZIGZAG = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
-    35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63];
+  const ZIGZAG = Uint8Array.of(0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
+    35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63);
   // The JPEG standard's Huffman tables: how many codes of each length, then their values.
   const DC = [[[0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]],
     [[0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]];
@@ -44,79 +44,88 @@ function jpegEncoder() {
     b[at + 7 * step] = z11 - z4;
   }
 
-  // rgba: pixels, luma and chroma: 64 divisors each, in zigzag order.
-  return function encode({ rgba, width, height, luma, chroma }) {
-    const W = Math.ceil(width / 16) * 16, H = Math.ceil(height / 16) * 16, w2 = W / 2, h2 = H / 2;
-    const Y = new Float32Array(W * H), Cb = new Float32Array(w2 * h2), Cr = new Float32Array(w2 * h2);
-    for (let y = 0, p = 0; y < H; y++) {
-      const row = Math.min(y, height - 1) * width;
-      for (let x = 0; x < W; x++, p++) {
+  // rgba: pixels, luma and chroma: 64 divisors each, in zigzag order. Colour is halved both ways, or with `across` only from side to side, or, if that is "down", only from top to bottom.
+  // exif: what the camera wrote about the photo, instead of the usual few bytes at the start.
+  return function encode({ rgba, width, height, luma, chroma, across = false, exif = null }) {
+    const upright = across === "down", beside = upright ? 0 : 1, down = across && !upright ? 0 : 1, part2 = across ? 2 : 4, wide = upright ? 8 : 16, tall = down ? 16 : 8, W = Math.ceil(width / wide) * wide, H = Math.ceil(height / 16) * 16, w2 = W >> beside;
+    // One row of blocks at a time: a photo of 24 million dots would need 150 MB otherwise.
+    const Y = new Float32Array(W * tall), Cb = new Float32Array(w2 * 8), Cr = new Float32Array(w2 * 8);
+    const read = top => {
+      Cb.fill(0); Cr.fill(0);
+      for (let y = 0, p = 0; y < tall; y++) {
+        const row = Math.min(top + y, height - 1) * width;
+        for (let x = 0; x < W; x++, p++) {
         const i = (row + (x < width ? x : width - 1)) * 4, r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
-        const c = (y >> 1) * w2 + (x >> 1);
-        Y[p] = Math.round(0.299 * r + 0.587 * g + 0.114 * b) - 128;
-        Cb[c] += (-0.168735892 * r - 0.331264108 * g + 0.5 * b) / 4;
-        Cr[c] += (0.5 * r - 0.418687589 * g - 0.081312411 * b) / 4;
+        const c = (y >> down) * w2 + (x >> beside);
+        Y[p] = (0.299 * r + 0.587 * g + 0.114 * b + 0.5 | 0) - 128;
+        Cb[c] += (-0.168735892 * r - 0.331264108 * g + 0.5 * b) / part2;
+        Cr[c] += (0.5 * r - 0.418687589 * g - 0.081312411 * b) / part2;
+        }
       }
-    }
+    };
 
-    let out = new Uint8Array(W * H / 2 + 4096), n = 0;
+    let out = new Uint8Array(W * H / 4 + 4096), n = 0;
     const word = v => { out[n++] = v >> 8; out[n++] = v & 255; };
     const add = list => { out.set(list, n); n += list.length; };
     word(0xffd8);
-    word(0xffe0); word(16); add([74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]);
+    if (exif) { word(0xffe1); word(exif.length + 2); add(exif); }
+    else { word(0xffe0); word(16); add([74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]); }
     [luma, chroma].forEach((table, i) => { word(0xffdb); word(67); add([i]); add(table); });
-    word(0xffc0); word(17); add([8]); word(height); word(width); add([3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+    word(0xffc0); word(17); add([8]); word(height); word(width); add([3, 1, upright ? 0x12 : across ? 0x21 : 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
     [0, 1].forEach(i => [DC, AC].forEach((tables, kind) => {
       const [counts, values] = tables[i];
       word(0xffc4); word(19 + values.length); add([kind << 4 | i]); add(counts); add(values);
     }));
     word(0xffda); word(12); add([3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0]);
 
-    const divisors = [luma, chroma].map(table => {
-      const d = new Float32Array(64);
-      ZIGZAG.forEach((at, k) => { d[at] = 1 / (table[k] * SCALE[at >> 3] * SCALE[at & 7] * 8); });
-      return d;
-    });
+    const divisors = [luma, chroma].map(table => Float32Array.from(ZIGZAG, (at, k) => 1 / (table[k] * SCALE[at >> 3] * SCALE[at & 7] * 8))); // in zigzag order
+    // Up to 27 bits at a time go in; whole bytes leave two at a time, or one by one where a 255 needs its zero.
     let bits = 0, held = 0;
     function put(value, size) {
+      if (held + size > 31) { const some = held + size - 31; put(value >>> some, size - some); value &= (1 << some) - 1; size = some; }
       bits = bits << size | value;
       held += size;
       while (held >= 8) {
-        const byte = bits >> (held - 8) & 255;
+        held -= 8;
+        const byte = bits >>> held & 255;
         out[n++] = byte;
         if (byte === 255) out[n++] = 0;
-        held -= 8;
       }
       bits &= (1 << held) - 1;
     }
     const block = new Float32Array(64), last = [0, 0, 0];
     function code(plane, stride, left, top, kind, part) {
-      for (let y = 0, k = 0; y < 8; y++) for (let x = 0, at = (top + y) * stride + left; x < 8; x++) block[k++] = plane[at++];
-      for (let i = 0; i < 64; i += 8) dct(block, i, 1);
-      for (let i = 0; i < 8; i++) dct(block, i, 8);
-      const divide = divisors[kind], dc = dcCodes[kind], ac = acCodes[kind];
+      const from = top * stride + left, first = plane[from], divide = divisors[kind], dc = dcCodes[kind], ac = acCodes[kind];
+      let flat = true;
+      for (let y = 0, k = 0, at = from; y < 8; y++, at += stride - 8) for (let x = 0; x < 8; x++) { const v = plane[at++]; block[k++] = v; if (v !== first) flat = false; }
+      if (flat) block[0] = first * 64; // one colour: nothing to transform
+      else {
+        for (let i = 0; i < 64; i += 8) dct(block, i, 1);
+        for (let i = 0; i < 8; i++) dct(block, i, 8);
+      }
+      const exact0 = block[0] * divide[0], now = exact0 < 0 ? -Math.floor(0.5 - exact0) : Math.floor(exact0 + 0.5), step = now - last[part];
+      last[part] = now;
+      const size0 = step ? 32 - Math.clz32(Math.abs(step)) : 0;
+      put(dc.code[size0], dc.size[size0]);
+      if (size0) put(step < 0 ? step + (1 << size0) - 1 : step, size0);
       let run = 0;
-      for (let k = 0; k < 64; k++) {
-        const at = ZIGZAG[k], exact = block[at] * divide[at];
-        let v = exact < 0 ? -Math.floor(0.5 - exact) : Math.floor(exact + 0.5);
-        if (k === 0) { const now = v; v -= last[part]; last[part] = now; }
-        else if (v === 0) { run++; continue; }
-        const size = v ? 32 - Math.clz32(Math.abs(v)) : 0;
-        if (k === 0) put(dc.code[size], dc.size[size]);
-        else {
-          for (; run > 15; run -= 16) put(ac.code[0xf0], ac.size[0xf0]);
-          put(ac.code[run << 4 | size], ac.size[run << 4 | size]);
-          run = 0;
-        }
-        if (size) put(v < 0 ? v + (1 << size) - 1 : v, size);
+      if (flat) run = 63;
+      else for (let k = 1; k < 64; k++) {
+        const exact = block[ZIGZAG[k]] * divide[k];
+        if (exact < 0.5 && exact > -0.5) { run++; continue; }
+        const v = exact < 0 ? -((0.5 - exact) | 0) : (exact + 0.5) | 0, size = 32 - Math.clz32(v < 0 ? -v : v);
+        for (; run > 15; run -= 16) put(ac.code[0xf0], ac.size[0xf0]);
+        put(ac.code[run << 4 | size] << size | (v < 0 ? v + (1 << size) - 1 : v), ac.size[run << 4 | size] + size);
+        run = 0;
       }
       if (run) put(ac.code[0], ac.size[0]);
     }
-    for (let y = 0; y < H; y += 16) {
+    for (let y = 0; y < H; y += tall) {
       if (out.length - n < W * 64) { const more = new Uint8Array(out.length * 2 + W * 64); more.set(out); out = more; }
-      for (let x = 0; x < W; x += 16) {
-        code(Y, W, x, y, 0, 0); code(Y, W, x + 8, y, 0, 0); code(Y, W, x, y + 8, 0, 0); code(Y, W, x + 8, y + 8, 0, 0);
-        code(Cb, w2, x / 2, y / 2, 1, 1); code(Cr, w2, x / 2, y / 2, 1, 2);
+      read(y);
+      for (let x = 0; x < W; x += wide) {
+        for (let y2 = 0; y2 < tall; y2 += 8) for (let x2 = 0; x2 < wide; x2 += 8) code(Y, W, x + x2, y2, 0, 0);
+        code(Cb, w2, x >> beside, 0, 1, 1); code(Cr, w2, x >> beside, 0, 1, 2);
       }
     }
     if (held) put((1 << 8 - held) - 1, 8 - held);
@@ -164,21 +173,23 @@ function startEncoder() {
   return { worker, waiting };
 }
 
-async function encodeJpeg(canvas, [luma, chroma]) {
-  const { width, height } = canvas;
-  const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
-  const job = { rgba: data, width, height, luma, chroma };
+async function encodeJpeg(canvas, [luma, chroma], across = false, exif = null) {
+  const { width, height } = canvas; // or pixels: { width, height, data }
+  const data = canvas.getContext ? canvas.getContext("2d").getImageData(0, 0, width, height).data : canvas.again ? canvas.data.slice() : canvas.data;
+  const job = { rgba: data, width, height, luma, chroma, across, exif };
   let file;
   try {
-    const i = jobs++ % (ios ? 1 : Math.min(3, navigator.hardwareConcurrency || 2));
+    const i = jobs++ % (ios ? 1 : Math.min(4, navigator.hardwareConcurrency || 2));
     if (!encoders[i] || encoders[i].worker.broken) encoders[i] = startEncoder();
     const { worker, waiting } = encoders[i];
     file = await new Promise((resolve, reject) => {
       waiting.push({ resolve, reject });
-      worker.postMessage(job); // a copy, so the fallback still has the pixels
+      worker.postMessage(job, [data.buffer]); // handed over, not copied
     });
   } catch { // no workers here
     encodeHere ||= jpegEncoder();
+    if (!job.rgba.length && !canvas.getContext) throw new Error("The picture couldn't be compressed.");
+    if (!job.rgba.length) job.rgba = canvas.getContext("2d").getImageData(0, 0, width, height).data;
     file = encodeHere(job);
   }
   return new Blob([file], { type: "image/jpeg" });

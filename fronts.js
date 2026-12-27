@@ -41,12 +41,12 @@ const FRONTS = (() => {
     },
     galaxyS4: {
       size: [69.8, 136.6, 11], bow: 1.6, off: [0, 0.2], paint: ["#0c0e12", "#eff0f0"], metal: ["#a4a9ae", "#5c6268"], light: ["#e6e8ea", "#9ba1a6"],
-      parts: [["speaker", 0, 5, 13.5, 1.7], ["logo", 0, 9.6, 17, "samsung"], ["sensor", -13, 6.4, 1], ["sensor", -16.2, 6.4, 1], ["camera", 19.5, 6.4, 1.8], ["home", 0, 130.2, 15.6, 5, 2], ["menu", -20, 130.2], ["back", 20, 130.2]],
+      parts: [["speaker", 0, 5, 16, 1.7], ["logo", 0, 9.6, 18.8, "samsung"], ["sensor", -11.6, 5.4, 1.15], ["sensor", 10, 5.4, 1.1], ["sensor", 13.4, 5.4, 1.25], ["camera", 21.9, 6.4, 1.3], ["home", 0, 130.2, 15.6, 5, 2], ["menu", -20, 130.2], ["back", 20, 130.2]],
       keys: [[-1, 33, 20], [1, 34, 10]], holes: [bar(5, 13.5, 2), [0, 130.2, 8.8, 3.4, 2.6]],
     },
     galaxyS6: {
       size: [70.5, 143.4, 10.5], off: [0, -0.3], paint: ["#0a0f1a", "#f1f2f1"], metal: ["#8f979f", "#4a525b"], light: ["#dfe2e4", "#92989d"],
-      parts: [["speaker", 0, 5.4, 11.5, 1.4], ["logo", 0, 10.9, 19, "samsung"], ["camera", 13.6, 6, 1.9], ["sensor", 19.4, 6, 0.9], ["sensor", 21.6, 6, 0.9], ["home", 0, 136.2, 15.4, 5.6, 2.7], ["recent", -19.8, 136.2], ["back", 19.8, 136.2]],
+      parts: [["speaker", 0, 5.4, 13.5, 1.4], ["logo", 0, 10.9, 19, "samsung"], ["camera", 16.6, 6, 1.9], ["sensor", -13.3, 6, 0.9], ["sensor", -10.4, 6, 0.9], ["home", 0, 136.2, 15.4, 5.6, 2.7], ["recent", -19.8, 136.2], ["back", 19.8, 136.2]],
       keys: [[-1, 38, 9.5], [-1, 50, 9.5], [1, 46, 10]], holes: [bar(5.4, 11.5), [0, 136.2, 8.7, 3.7, 3.4]],
     },
     galaxyS8: {
@@ -65,8 +65,53 @@ const FRONTS = (() => {
   };
 })();
 
+// How deep a phone is, in mm: the whole of it, its glass (with the paint on the underside) and the picture below that.
+// Then how much black shows between the paint and the picture, beside it and above it, and the colour of its side (of the pale one too).
+// The first is the makers' figure. The black is measured in photos of a white Galaxy S4 and S6, and like the rest estimated for the others.
+// The glass of the Nexus S is curved, so its picture lies deepest.
+const DEPTHS = {
+  gingerbread: [10.9, 1.1, 2.2, 0.5, 0.5, "#1b1c1f"], nexus4: [9.1, 0.8, 1.3, 0.5, 0.4, "#202124"], galaxyS3: [8.6, 0.8, 1.2, 0.5, 0.25, "#33425e", "#8d97a8"],
+  nexus5: [8.6, 0.7, 1.2, 0.4, 0.4, "#1d1e20"], nexus5lollipop: [8.6, 0.7, 1.2, 0.4, 0.4, "#1d1e20"], nexus5x: [7.9, 0.7, 1.2, 0.4, 0.4, "#1f2022"],
+  galaxyS4: [7.9, 0.7, 1.1, 0.65, 0.3, "#a9adb2", "#b4b8bc"], galaxyS6: [6.8, 0.6, 0.9, 0.6, 0.6, "#5b6472", "#b9bec3"], lgG2: [8.9, 0.7, 1.2, 0.5, 0.4, "#2a2b2e"],
+  huawei: [7.5, 0.7, 1.4, 1.1, 0.6, "#8d9096"], huaweiDual: [7.5, 0.7, 1.4, 1.1, 0.6, "#8d9096"],
+  pixel2: [7.8, 0.6, 0.9, 0.3, 0.3, "#1f2022"], pixel3: [7.9, 0.6, 0.9, 0.3, 0.3, "#1f2022"], galaxyS8: [8, 0.6, 0.85, 0.3, 0.3, "#1c1d21"],
+  redmi: [8.4, 0.6, 1.2, 0.4, 0.4, "#25282d"], p40lite: [8.7, 0.6, 1.2, 0.3, 0.3, "#2f5a4f"], oneui: [7.9, 0.6, 0.85, 0.2, 0.2, "#45484e"],
+  pixel6: [8.9, 0.6, 0.85, 0.2, 0.2, "#17181a"], pixel8: [8.9, 0.6, 0.85, 0.2, 0.2, "#222325"], galaxyS24: [7.6, 0.6, 0.85, 0.2, 0.2, "#6f7176"],
+};
+
+// What stands out of the glass on the Samsungs with a home button: how high, in mm. The shapes are as seen on photos from low down, the heights are estimated from them.
+// wall: straight up, then the bevel, the metal ring that slopes to the button itself.
+const RAISED = { galaxyS3: { wall: 0.15, bevel: 0.3, side: "#2b2c2f", bar: 0.2 }, galaxyS4: { wall: 0.15, bevel: 0.35, side: "#17171a", bar: 0.25 }, galaxyS6: { wall: 0.45, bevel: 0.15, side: "#1b1b1e", bar: 0.25 } };
+const slantAt = (phone, [ex, ey, ez], x, y) => { const { size, off } = FRONTS[phone]; return [(x - off[0] - ex) / ez, (y - size[1] / 2 - off[1] - ey) / ez]; }; // how far something 1 mm high is shifted, seen from the eye
+const raisedKey = (phone, eye, fine) => RAISED[phone] ? slantAt(phone, eye, 0, FRONTS[phone].size[1] / 2).map(n => Math.round(n / fine)).join() : "";
+// Paints those parts of a front again as they look from there. It covers what was there, so it can be done over and over.
+function raiseFront(phone, canvas, other, eye) {
+  const up = RAISED[phone], front = FRONTS[phone];
+  if (!up) return;
+  const ctx = canvas.getContext("2d"), pale = other && front.paint[1], paint = pale || front.paint[0];
+  for (const [kind, x, y, a, b, r = b] of front.parts) {
+    if (kind !== "home" && kind !== "speaker") continue;
+    const [sx, sy] = slantAt(phone, eye, x, y), box = (z, less, fill) => { ctx.beginPath(); roundRect(ctx, x + sx * z - a / 2 + less, y + sy * z - b / 2 + less, a - 2 * less, b - 2 * less, Math.min(Math.max(r - less, 0.1), b / 2 - less)); ctx.fillStyle = fill; ctx.fill(); };
+    const steps = (from, to, draw) => { const n = Math.max(1, Math.ceil(Math.hypot(sx, sy) * (to - from) / 0.06)); for (let i = 0; i <= n; i++) draw(from + (to - from) * i / n, i / n); };
+    const metal = stops => { const g = ctx.createLinearGradient(x - a / 2, 0, x + a / 2, 0); for (const [at, c] of stops) g.addColorStop(at, c); return g; };
+    ctx.fillStyle = paint; ctx.fillRect(x - a / 2 - 0.6, y - b / 2 - 0.6, a + 1.2, b + 1.2);
+    box(0, -0.2, pale ? "rgba(70,68,64,.4)" : "#020203"); // the gap around it
+    if (kind === "speaker") {
+      steps(0, up.bar, z => box(z, 0, pale ? "#8b8882" : "#77736c"));
+      box(up.bar, 0.05, metal([[0, "#f2f0ec"], [0.05, "#b9b5ae"], [0.5, "#c9c6c0"], [0.95, "#b3afa8"], [1, "#f2f0ec"]]));
+      const holes = Math.round((a - b) / 0.92), wide = (a - b * 1.1) / 2; ctx.fillStyle = "#12110f";
+      for (let i = 0; i <= holes; i++) { ctx.beginPath(); ctx.arc(x + sx * up.bar - wide + 2 * wide * i / holes, y + sy * up.bar, 0.26, 0, 7); ctx.fill(); }
+      continue;
+    }
+    steps(0, up.wall, z => box(z, 0, up.side));
+    const ring = metal([[0, "#f6f5f2"], [0.06, "#d8d6d1"], [0.14, "#86847f"], [0.5, "#aaa8a3"], [0.86, "#86847f"], [0.94, "#e4e2de"], [1, "#f6f5f2"]]);
+    steps(up.wall, up.wall + up.bevel, (z, t) => box(z, 0.45 * t, ring));
+    const top = up.wall + up.bevel; box(top, 0.45, "rgba(0,0,0,.45)"); box(top, 0.52, paint);
+  }
+}
+
 // Paints a front, a little larger than the phone for its side buttons. `at`: where it is, seen from the middle of the screen.
-function drawFront(phone, other) {
+function drawFront(phone, other, lit, keyless = false) {
   const front = FRONTS[phone], [w, h, round] = front.size, M = 1.5, D = 13, [canvas, ctx] = newCanvas(Math.round((w + 2 * M) * D), Math.round((h + 2 * M) * D)), pale = other && front.paint[1], bow = front.bow || 0;
   const paint = pale || front.paint[0], [bright, dim] = pale && front.light || front.metal, box = (x, y, bw, bh, r) => { ctx.beginPath(); roundRect(ctx, x - bw / 2, y - bh / 2, bw, bh, Math.min(r, bw / 2, bh / 2)); };
   const across = (x0, x1, stops) => { const g = ctx.createLinearGradient(x0, 0, x1, 0); for (const [at, c] of stops) g.addColorStop(at, c); return g; };
@@ -81,14 +126,20 @@ function drawFront(phone, other) {
     ctx.quadraticCurveTo(0, end + b * 0.45, -x + r, end - b * 0.45); ctx.quadraticCurveTo(-x + r * 0.03, end - b * 0.75 - r * 0.03, -x, end - b - r);
     ctx.closePath();
   };
-  for (const [side, y, long] of front.keys || []) { ctx.fillStyle = dim; box(side * (w / 2 - 0.1), y + long / 2, 1.5, long, 0.5); ctx.fill(); }
-  outline(0); ctx.fillStyle = across(-w / 2, w / 2, [[0, dim], [0.008, bright], [0.02, dim], [0.5, bright], [0.98, dim], [0.992, bright], [1, dim]]); ctx.fill();
-  outline(0.95); ctx.fillStyle = "#020203"; ctx.fill();
+  for (const [side, y, long] of !keyless && front.keys || []) { ctx.fillStyle = dim; box(side * (w / 2 - 0.1), y + long / 2, 1.5, long, 0.5); ctx.fill(); }
+  outline(0); ctx.fillStyle = keyless ? paint : across(-w / 2, w / 2, [[0, dim], [0.008, bright], [0.02, dim], [0.5, bright], [0.98, dim], [0.992, bright], [1, dim]]); ctx.fill();
+  if (!keyless) { outline(0.95); ctx.fillStyle = "#020203"; ctx.fill(); } // with real sides the frame is one of them
   outline(1.15); ctx.fillStyle = paint; ctx.fill();
   outline(1.4); ctx.lineWidth = 0.12; ctx.strokeStyle = pale ? "rgba(0,0,0,.16)" : "rgba(255,255,255,.13)"; ctx.stroke();
-  const ink = pale ? "#a9adb1" : "#6f757c";
+  const ink = pale ? "#a3b2c4" : "#aab6c6";
   for (const [kind, x, y, a, b, r] of front.parts) {
-    if (kind === "speaker") {
+    if (kind === "speaker" && phone.startsWith("galaxyS") && front.light) { // a silver bar with one row of holes
+      box(x, y, a + 0.5, b + 0.5, b); ctx.fillStyle = pale ? "#d9d8d4" : "#2a2c30"; ctx.fill();
+      const g = ctx.createLinearGradient(0, y - b / 2, 0, y + b / 2); for (const [at, c] of pale ? [[0, "#8f8b84"], [0.25, "#b3aea6"], [0.8, "#a19c94"], [1, "#e6e4e0"]] : [[0, "#f3f1ec"], [0.3, "#c9c6bf"], [0.8, "#b4b1aa"], [1, "#f0eee9"]]) g.addColorStop(at, c);
+      box(x, y, a, b, b); ctx.fillStyle = g; ctx.fill();
+      const holes = Math.round((a - b) / 0.92); ctx.fillStyle = "#1a1815";
+      for (let i = 0; i <= holes; i++) { ctx.beginPath(); ctx.arc(x - (a - b * 1.1) / 2 + (a - b * 1.1) * i / holes, y, 0.24, 0, 7); ctx.fill(); }
+    } else if (kind === "speaker") {
       box(x, y, a + 0.3, b + 0.3, b); ctx.fillStyle = pale ? "#b9bdc0" : "#33363a"; ctx.fill();
       box(x, y, a, b, b); ctx.fillStyle = "#060607"; ctx.fill();
       ctx.save(); ctx.clip(); ctx.fillStyle = pale ? "#7d8185" : "#4a4d52";
@@ -101,18 +152,20 @@ function drawFront(phone, other) {
       ctx.beginPath(); ctx.arc(x - a * 0.17, y - a * 0.2, a * 0.09, 0, 7); ctx.fillStyle = "#8fa3c8"; ctx.fill();
     } else if (kind === "logo") { // metal foil under the glass
       const { wide, parts } = LOGOS[b], size = a / wide, g = ctx.createLinearGradient(-wide / 2, -0.5, wide / 2, 0.5);
-      for (const [at, c] of pale ? [[0, "#8d9399"], [0.5, "#a7acb1"], [1, "#878d93"]] : [[0, "#b4b8bd"], [0.35, "#d9dcdf"], [0.6, "#a9adb2"], [1, "#cdd0d4"]]) g.addColorStop(at, c);
+      for (const [at, c] of pale ? [[0, "#86827c"], [0.5, "#989590"], [1, "#827e78"]] : [[0, "#b4b8bd"], [0.35, "#d9dcdf"], [0.6, "#a9adb2"], [1, "#cdd0d4"]]) g.addColorStop(at, c);
       ctx.save(); ctx.translate(x, y); ctx.scale(size, size);
       for (const [face, matrix, d] of parts) { const path = new Path2D(); path.addPath(new Path2D(d), new DOMMatrix(matrix)); ctx.fillStyle = face ? paint : g; ctx.fill(path); }
       ctx.restore();
     } else if (kind === "sensor") {
       ctx.beginPath(); ctx.arc(x, y, a, 0, 7); ctx.fillStyle = pale ? "#46494e" : "#1d1a22"; ctx.fill();
     } else if (kind === "home") {
-      box(x, y, a, b, r); ctx.fillStyle = across(x - a / 2, x + a / 2, [[0, bright], [0.5, dim], [1, bright]]); ctx.fill();
-      box(x, y, a - 0.5, b - 0.5, r); ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fill();
-      box(x, y, a - 0.7, b - 0.7, r - 0.2); ctx.fillStyle = paint; ctx.fill();
+      box(x, y, a + 0.3, b + 0.3, r + 0.15); ctx.fillStyle = pale ? "rgba(90,85,78,.35)" : "#050506"; ctx.fill();
+      const ring = ctx.createLinearGradient(x - a / 2, y - b / 2, x + a / 2, y + b / 2); for (const [at, c] of [[0, "#8b8984"], [0.2, "#f4f2ee"], [0.45, "#bdbab4"], [0.6, "#77756f"], [0.8, "#efede9"], [1, "#a9a6a0"]]) ring.addColorStop(at, c);
+      box(x, y, a, b, r); ctx.fillStyle = ring; ctx.fill();
+      box(x, y, a - 0.9, b - 0.9, r - 0.35); ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fill();
+      box(x, y, a - 1.05, b - 1.05, r - 0.4); ctx.fillStyle = paint; ctx.fill();
       const g = ctx.createLinearGradient(0, y - b / 2, 0, y + b / 2); g.addColorStop(0, "rgba(0,0,0,.25)"); g.addColorStop(0.5, "rgba(255,255,255,.05)"); g.addColorStop(1, "rgba(255,255,255,.12)"); ctx.fillStyle = g; ctx.fill();
-    } else {
+    } else if (lit) { // the keys beside the home button: only to be seen while their light is on
       ctx.lineWidth = 0.32; ctx.strokeStyle = ink; ctx.beginPath();
       if (kind === "menu") { ctx.strokeRect(x - 1.9, y - 1.3, 3.8, 2.4); for (const o of [-0.5, 0.2]) { ctx.moveTo(x - 1.1, y + o); ctx.lineTo(x + 1.1, y + o); } } else if (kind === "recent") { ctx.strokeRect(x - 1.7, y - 0.6, 2.6, 1.9); ctx.moveTo(x - 0.8, y - 1.3); ctx.lineTo(x + 1.7, y - 1.3); ctx.lineTo(x + 1.7, y + 0.6); } else { ctx.moveTo(x - 0.7, y - 1.4); ctx.lineTo(x - 1.9, y - 0.6); ctx.lineTo(x - 0.7, y + 0.2); ctx.moveTo(x - 1.9, y - 0.6); ctx.lineTo(x + 0.9, y - 0.6); ctx.arc(x + 0.9, y + 0.35, 0.95, -Math.PI / 2, Math.PI / 2); ctx.lineTo(x - 0.9, y + 1.3); }
       ctx.stroke();

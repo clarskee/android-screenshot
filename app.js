@@ -421,7 +421,11 @@ function fileName({ time, phone, facebook, frame, passes = [], pictureId, snappe
   const type = PHONES[phone].jpg ? "jpg" : "png";
   const d = new Date(time), day = [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())];
   const clock = [pad(d.getHours()), pad(d.getMinutes()), pad(d.getSeconds())];
-  if (snapped) return `${snapped.samsung ? "" : "IMG_"}${day.join("")}_${clock.join("")}.jpg`; // the other phone's camera named it
+  if (snapped) { // the other phone's camera named it
+    const names = CAMERA_PHONES[snapped.camera]?.file || (snapped.samsung ? "date" : "IMG_date"), utc = new Date(time).toISOString().replace(/\D/g, "");
+    const parts = { date: `${day.join("")}_${clock.join("")}`, day: day.join(""), utc: `${utc.slice(0, 8)}_${utc.slice(8, 14)}${pad(pictureId % 1000).padStart(3, "0")}`, n4: String(pictureId % 8999 + 101).padStart(4, "0"), n5: String(pictureId % 1900 + 12).padStart(5, "0"), n3: String(pictureId % 90 + 1).padStart(3, "0") };
+    return names.replace(/date|day|utc|n[345]/, name => parts[name]) + (/^(DSC|IMG_n)/.test(names) ? ".JPG" : ".jpg");
+  }
   const style = PHONES[phone].file, dashes = [...day, ...clock].join("-");
   if (style === "dashes") return `Screenshot_${dashes}.${type}`;
   if (style === "miui") return `Screenshot_${dashes}-${String(time / 1000 % 997 | 0).padStart(3, "0")}_com.${miui}.${type}`;
@@ -464,11 +468,11 @@ async function loadAssets() {
     .map(async asset => images.set(asset, await loadImage(asset.src))));
 }
 
-function newCanvas(w, h) {
+function newCanvas(w, h, read = false) { // read: its pixels are wanted back soon, so they stay off the graphics chip
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext("2d");
+  const ctx = read ? canvas.getContext("2d", { willReadFrequently: true }) : canvas.getContext("2d"); // saying "false" is not the same as saying nothing: Chrome then draws differently
   ctx.imageSmoothingQuality = "high";
   return [canvas, ctx];
 }
@@ -1264,26 +1268,33 @@ const phoneOf = shot => phones.find(phone => phone.shots.includes(shot));
 
 const known = new Set();  // every screenshot whose memory isn't freed yet
 let past = [];
+let ahead = []; // what was undone, for redo
+let afresh = false; // the fields show what undo brought back, even the one in use
 
+const asItIs = () => phones.map(phone => ({ phone, profile: phone.profile, shots: phone.shots.map(shot => [shot, shot.step, shot.photo, shot.run]) }));
 function remember() {
-  past.push(phones.map(phone => ({ phone, profile: phone.profile, shots: phone.shots.map(shot => [shot, shot.step, shot.photo, shot.run]) })));
+  past.push(asItIs());
   past = past.slice(-30);
+  ahead = [];
   free();
 }
 
-function undo() {
-  const before = past.pop();
-  if (!before) return;
+function goTo(before) {
   phones = before.map(({ phone, profile, shots }) => {
     for (const [shot, step, photo, run] of shots) Object.assign(shot, { step, photo, run });
     return Object.assign(phone, { profile, shots: shots.map(([shot]) => shot) });
   });
+  typing = null;
+  afresh = true;
   update();
+  afresh = false;
 }
+function undo() { if (past.length) { ahead.push(asItIs()); goTo(past.pop()); } }
+function redo() { if (ahead.length) { past.push(asItIs()); goTo(ahead.pop()); } }
 
 // Lets go of removed photos once undo can't bring them back.
 function free() {
-  const used = new Set([...allShots(), ...past.flat().flatMap(({ shots }) => shots.map(([shot]) => shot))]);
+  const used = new Set([...allShots(), ...[...past, ...ahead].flat().flatMap(({ shots }) => shots.map(([shot]) => shot))]);
   for (const shot of known) {
     if (used.has(shot)) continue;
     known.delete(shot);
@@ -1355,8 +1366,27 @@ function refit(slider) {
 
 // ---------- actions ----------
 
+// What was locked in Edit survives a reroll: it is written down as it looks now, so nothing it was made from can change it.
+function keptOf(shot) {
+  const manual = shot.step.manual, locks = manual?.snapLocks, s = shot.view?.snapped;
+  if (!locks?.length || !s) return undefined;
+  const kept = { snapped: "yes", snapLocks: locks, snapSeeds: {}, snapSet: {} };
+  for (const part of locks) {
+    const [, sliders, menus] = PARTS[part];
+    kept.snapSeeds[part] = s.seeds[part];
+    for (const id of sliders) if (!DERIVED.includes(id) || manual.snapSet?.[id] != null) kept.snapSet[id] = s.set[id]; // the slant follows from the seed
+    for (const field of menus) {
+      if (field === "snapHand" && !s.held) continue;
+      kept[field] = { snapSurface: s.surface, snapHand: s.hand ? "yes" : "no", snapLight: s.light, snapFlash: s.flash ? "yes" : "no", snapLiquid: s.liquid, snapLayer: s.layer, snapTrace: manual.snapTrace, snapCamera: manual.snapCamera, snapFocus: manual.snapFocus }[field] ?? manual[field];
+      if (kept[field] === undefined) delete kept[field];
+    }
+  }
+  return kept;
+}
+const freshStep = shot => { const manual = keptOf(shot); return { ...randomStep(), ...(manual && { manual }) }; };
+
 function newPhone(shots, avoid) {
-  for (const shot of shots) shot.step = randomStep();
+  for (const shot of shots) shot.step = freshStep(shot);
   return { profile: profileFor(shots.map(shot => shot.step), { avoid }), shots, ...phoneElements() };
 }
 
@@ -1377,7 +1407,7 @@ function moveToNewPhone(shots) {
 function randomise(list) {
   remember();
   for (const phone of list) {
-    for (const shot of phone.shots) shot.step = randomStep();
+    for (const shot of phone.shots) shot.step = freshStep(shot);
     phone.profile = profileFor(phone.shots.map(shot => shot.step), { avoid: phone.profile.phone });
   }
   update();
@@ -1409,10 +1439,10 @@ function reroll(shot) {
     const total = shot.step.gap + next.step.gap;
     const options = Array.from({ length: total - 1 }, (_, i) => i + 1);
     const others = options.filter(gap => gap !== shot.step.gap);
-    shot.step = { ...shot.step, ...randomEvents(), ...randomPicture(), manual: undefined, gap: pick(others.length ? others : options) };
+    shot.step = { ...shot.step, ...randomEvents(), ...randomPicture(), manual: keptOf(shot), gap: pick(others.length ? others : options) };
     next.step = { ...next.step, gap: total - shot.step.gap };
   } else {
-    shot.step = randomStep();
+    shot.step = freshStep(shot);
     if (shots.length === 1) phone.profile = { ...phone.profile, start: profileFor([shot.step], { id: phone.profile.phone }).start };
   }
   update();
@@ -1574,7 +1604,7 @@ addEventListener("pagehide", () => note(null)); // closed by hand
 async function addFiles(files) {
   if (!files.length) return;
   const added = files.map(newShot), failed = [];
-  past = []; // undo must not take new photos away
+  past = []; ahead = []; // undo must not take new photos away
   const last = phones[phones.length - 1];
   if (last) last.shots.push(...added);
   else phones.push(newPhone(added));
@@ -1601,8 +1631,8 @@ async function addFiles(files) {
 
 // ---------- making the images ----------
 
-function plan() {
-  for (const phone of phones) {
+function plan(those = phones) {
+  for (const phone of those) {
     const views = viewsOf(phone.profile, phone.shots.map(shot => shot.step));
     phone.shots.forEach((shot, i) => {
       const { step } = shot, view = views[i], asked = step.manual?.inside;
@@ -1626,7 +1656,7 @@ function viewsOf(fullProfile, steps) {
       ...profile, ...moments[i], frame,
       theme: facebook ? "dark" : frame ? frameTheme(frame, time) : theme, layout: frame || snapped(step, manual) ? "full" : settings.layout,
       marks,
-      passes: manual.passes || passesFor(settings.trips, PHONES[profile.phone].screen, time, passRolls),
+      passes: manual.passes || (CAMERA_PHONES[manual.snapCamera] && snapped(step, manual)) && [] || passesFor(settings.trips, PHONES[profile.phone].screen, time, passRolls),
       crunch: crunchRoll < settings.crunchChance ? photoPasses(time, crunchRolls) : [],
       crop: !snapped(step, manual) && canCrop(profile.phone, time) && (manual.crop ? manual.crop === "yes" : step.cropRoll < settings.cropChance) ? step.crop : null,
       snapped: snapped(step, manual) ? snapFor(step.snap, manual, time, profile.glass) : null,
@@ -1714,14 +1744,28 @@ async function photoFor(shot, { marks, crunch, run, inside }) {
   return picture;
 }
 
-async function toFile(canvas, { phone, passes, snapped }) {
+// `canvas` may also be bare pixels: a photo in full size, which not every browser could hold in a canvas.
+async function toFile(canvas, view, seen) {
+  const { phone, passes, snapped } = view;
   try {
     if (passes.length) {
-      const { blob, picture } = await passAround(canvas, passes);
+      const { blob, picture } = await passAround(canvas.data ? await createImageBitmap(await toFile(canvas, { ...view, passes: [] })) : canvas, passes);
       picture.close();
       return blob;
     }
-    if (snapped) return await encodeJpeg(canvas, qualityTables(88));
+    if (snapped) {
+      // Some cameras choose how much to compress, so that every photo takes about as much room.
+      const { steps, most, across, tables } = CAMERA_PHONES[snapped.camera]?.jpeg || { steps: [88] };
+      let file;
+      let exif = null;
+      if (canvas.data && seen) { // straight from the camera
+        if (EXIF_OF[snapped.camera]?.turned) canvas = onItsSide(canvas);
+        exif = exifFor(view, seen, canvas.width, canvas.height);
+      }
+      if (canvas.data) canvas.again = steps.length > 1;
+      for (const step of steps) if ((file = await encodeJpeg(canvas, tables || qualityTables(step), across, exif)).size <= most * canvas.width * canvas.height) break;
+      return file;
+    }
     if (PHONES[phone].jpg) return await encodeJpeg(canvas, qualityTables(100));
     return await new Promise(done => canvas.toBlob(done, "image/png"));
   } catch {
@@ -1755,6 +1799,20 @@ function drawView(photo, view) {
   return canvas;
 }
 
+// The picture in the viewer. While a slider moves, a canvas stands in for it: that saves compressing pictures nobody keeps.
+function hideLive() { const live = $("live"); live.hidden = true; live.width = live.height = 0; $("large").hidden = false; }
+function sizeLive(part) { // as large as the finished picture will be, of which it has this part of the dots
+  const live = $("live"), { paddingLeft, paddingRight, paddingTop, paddingBottom } = getComputedStyle($("stage")), wide = $("stage").clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - (matchMedia("(max-width: 700px)").matches ? 0 : 100), tall = $("stage").clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
+  const fit = Math.min(1, wide / live.width * part, tall / live.height * part) / part;
+  live.style.width = `${live.width * fit}px`; live.style.height = `${live.height * fit}px`;
+  live.hidden = false; $("large").hidden = true;
+}
+function showLarge(url) {
+  const large = $("large");
+  large.src = url;
+  if (!$("live").hidden) large.decode().catch(() => {}).then(() => { if (large.src === url && !sliding) hideLive(); });
+}
+
 async function make(shot) {
   await Promise.all([ready, shot.opening]);
   while (shot.photo && shot.made !== shot.wanted) {
@@ -1762,33 +1820,23 @@ async function make(shot) {
     const blob = await inTurn(`drawing ${PHONES[view.phone].name} (${view.frame?.id || (view.facebook ? "facebook" : "gallery")}, ${allShots().length} in all)`, async () => {
       await loadPictures(view);
       const canvas = drawView(await photoFor(shot, view), view);
-      const quick = Boolean(sliding && view.snapped && viewing === shot);
-      if (view.snapped) await photograph(canvas, { ...view.snapped, quick }, view.phone);
-      if (quick) { // while a slider moves: a small one, only to look at
-        const small = await new Promise(done => canvas.toBlob(done, "image/jpeg", 0.85));
-        canvas.width = canvas.height = 0;
-        return { small };
-      }
-      const file = await toFile(canvas, view);
+      const small = view.snapped && CAMERA_PHONES[view.snapped.camera]?.pixels < 2000; // so few dots that the real photo is made right away
+      if (view.snapped) shot.seen = await photograph(canvas, small ? { ...view.snapped, whole: 1 } : view.snapped, view.phone);
+      if (shot.seen?.hurried) { canvas.width = canvas.height = 0; return "again"; } // somebody dragged something meanwhile
+      const file = await toFile(small ? shot.seen.pixels : canvas, view, small && shot.seen);
+      if (small) shot.seen.pixels = null;
       canvas.width = canvas.height = 0; // Safari holds on to canvas memory otherwise
       return file;
     });
+    if (blob === "again") { while (sliding || following) await nextFrame(); hurry = false; continue; }
     if (!blob) throw new Error("A photo is too tall for this browser. Use Full screen in Settings.");
-    if (blob.small) {
-      if (viewing === shot) {
-        const url = $("large").src = URL.createObjectURL(blob.small);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      }
-      if (sliding && shot.wanted === wanted) return; // letting go of the slider makes the real one
-      continue;
-    }
     if (shot.wanted !== wanted) continue; // changed meanwhile
     const old = shot.url;
     shot.blob = blob;
     shot.url = shot.img.src = URL.createObjectURL(blob);
     shot.made = wanted;
     shot.tile.classList.remove("busy");
-    if (viewing === shot) $("large").src = shot.url;
+    if (viewing === shot) { showLarge(shot.url); keepStart(); if (!$("edit").hidden) showEdit(); }
     URL.revokeObjectURL(old);
   }
 }
@@ -1799,6 +1847,7 @@ async function update() {
   plan();
   layOut();
   say("");
+  if (!making) $("making").hidden = true;
   const todo = allShots().filter(shot => shot.made !== shot.wanted);
   for (const shot of todo) shot.tile.classList.add("busy");
   // What is on screen comes first.
@@ -1823,25 +1872,135 @@ async function update() {
     if (mine === version) say(error.message);
   }
   if (mine === version) bar.hidden = true;
+  if (viewing && !sliding && viewing.made === viewing.wanted && !$("live").hidden) showLarge(viewing.url); // a slider went back to where it was
 }
 
 let soon;
 function updateSoon() {
   clearTimeout(soon);
+  if (sliding && viewing?.view.snapped) { follow(); return; } // letting go makes the real one
   soon = setTimeout(update, 60);
+}
+
+// While a finger drags, a small picture follows it: only that photo, only what the camera sees anew, one at a time and always the latest.
+let sketch = null; // the finished screen, for as long as only the photo of it changes
+let following = false, behind = false;
+let part = touch ? 0.36 : 0.5, most = 0.5, slow = 0, fast = 0; // how much of the full size, what is too much for this device, and how many in a row were late or early
+const nextFrame = () => new Promise(requestAnimationFrame);
+async function follow() {
+  behind = true;
+  hurry = true;
+  if (following) return;
+  following = true;
+  try {
+    while (behind && sliding && viewing) {
+      behind = false;
+      const shot = viewing, begun = performance.now();
+      plan([phoneOf(shot)]);
+      const { view } = shot, s = view.snapped;
+      if (!s) break;
+      showEdit();
+      let fresh = false;
+      const seen = await inTurn("following a finger", async () => {
+        const key = JSON.stringify([{ ...view, snapped: null }, s.set.dead, s.set.cracks, s.seeds, s.glass, s.set.dead && s.hits, s.crack, s.broke, s.fine.deadX, s.fine.deadY, s.paint, s.keys]);
+        if (sketch?.key !== key) {
+          dropSketch();
+          await loadPictures(view);
+          sketch = { key, canvas: drawView(await photoFor(shot, view), view), still: {} };
+          fresh = true;
+        }
+        return photograph(sketch.canvas, { ...s, quick: part, still: sketch.still, into: $("live") }, view.phone);
+      });
+      if (viewing !== shot) break;
+      shot.seen = seen;
+      if (sliding) sizeLive(part);
+      showRings();
+      do await nextFrame(); while (!seen.drawnNow() && performance.now() - begun < 1000);
+      // As many dots as this device can draw in time. The first one also gets everything ready, so it says little.
+      const took = performance.now() - begun;
+      slow = took > (fresh ? 250 : 45) ? slow + 1 : 0;
+      fast = took < 25 ? fast + 1 : 0;
+      const least = ringGrip ? 0.4 : 0.15; // new cracks take their time whatever the size
+      if ((took > 90 && slow || slow > 2) && part > least) { if (!ringGrip) most = Math.min(most, part * 0.9); part = Math.max(least, part * Math.min(0.8, Math.sqrt(33 / took))); slow = 0; }
+      else if (fast > 20 && part < most) { part = Math.min(most, part * 1.2); fast = 0; }
+    }
+  } catch (error) { say(error.message); } finally { following = false; hurry = false; }
+}
+function dropSketch() {
+  for (const canvas of [sketch?.canvas, sketch?.still.small]) if (canvas) canvas.width = canvas.height = 0;
+  sketch = null;
 }
 
 // ---------- saving ----------
 
-async function filesFor(shots) {
+// While somebody edits, the photo is 1440 dots wide. The one that is saved has every dot that camera's photos have.
+function original(shot) {
+  return shot.finishing ||= finish(shot).finally(() => { shot.finishing = null; });
+}
+async function finish(shot) {
+  await ensure(shot);
+  const { view, made } = shot, own = CAMERA_PHONES[view.snapped?.camera];
+  if (!shot.blob || !own || own.pixels < 2000) return shot.blob;
+  if (shot.full?.made === made) return shot.full.blob;
+  const { w, h } = sizeOf(own, view.snapped.size), most = openChip()?.gl.getParameter(chip.gl.MAX_TEXTURE_SIZE) || 0;
+  let blob = null, got = null;
+  for (const part of [1, 0.75, 0.5]) {
+    const whole = Math.min(part, most / longOf(own));
+    try {
+      blob = await inTurn(`a photo of ${Math.round(w * whole)} x ${Math.round(h * whole)}`, async () => {
+        await loadPictures(view);
+        const canvas = drawView(await photoFor(shot, view), view);
+        try {
+          const seen = await photograph(canvas, { ...view.snapped, whole, patient: true }, view.phone), { pixels } = seen;
+          got = [pixels.width, pixels.height];
+          return await toFile(pixels, view, seen);
+        } finally { canvas.width = canvas.height = 0; }
+      });
+    } catch (error) { console.error(error); }
+    if (blob) break;
+  }
+  const cut = view.snapped.set.trim > 0 || view.passes.length;
+  if (!blob) say(`This device couldn't make the photo in full size (${h} × ${w}), so it's saved smaller.`);
+  else if (!cut && (got[0] < w || got[1] < h)) say(`This device couldn't manage ${h} × ${w}, so the photo is ${got.reverse().join(" × ")}.`);
+  blob ||= shot.blob;
+  if (shot.made === made) shot.full = { made, blob };
+  return blob;
+}
+// Sent in Messenger: smaller, and compressed once more.
+async function sent(blob) {
+  const { blob: file, picture } = await passAround(await createImageBitmap(blob, { imageOrientation: "from-image" }), [messengerPass(2048)]);
+  picture.close();
+  return file;
+}
+// Photos taken with a chosen camera can be large, so there is a choice. Gives "original", "sent" or null.
+function askSize(shots) {
+  const large = shots.filter(({ view }) => CAMERA_PHONES[view?.snapped?.camera]);
+  if (!large.length) return Promise.resolve("original");
+  const sizes = new Set(large.map(({ view: { snapped: s } }) => { const { w, h } = sizeOf(CAMERA_PHONES[s.camera], s.size); return `${h} × ${w}`; }));
+  $("originalNote").textContent = sizes.size === 1 ? `${[...sizes][0]}, as that camera saves it` : "Each as its camera saves it";
+  if (ios && shots.length <= 3) (async () => { for (const shot of shots) await original(shot); })().catch(() => {}); // iOS only lets a picture be shared right after a tap
+  const dialog = $("saveSize");
+  dialog.showModal();
+  return new Promise(done => {
+    $("saveOriginal").onclick = () => { done("original"); dialog.close(); };
+    $("saveSent").onclick = () => { done("sent"); dialog.close(); };
+    $("saveCancel").onclick = () => dialog.close();
+    dialog.onclose = () => done(null);
+  });
+}
+$("saveSize").onclick = e => { if (e.target === $("saveSize")) $("saveSize").close(); };
+
+async function filesFor(shots, size = "original") {
   const used = new Set(), files = [];
   for (const shot of shots) {
-    await ensure(shot);
-    if (!shot.blob) continue; // the photo couldn't be opened
-    let name = fileName(shot.view);
-    for (let n = 1; used.has(name); n++) name = fileName(shot.view).replace(/\.\w+$/, `_${n}$&`);
+    let blob = await original(shot);
+    if (!blob) continue; // the photo couldn't be opened
+    if (size === "sent") blob = await sent(blob);
+    const named = size === "sent" ? { ...shot.view, passes: [{ app: "messenger" }] } : shot.view;
+    let name = fileName(named);
+    for (let n = 1; used.has(name); n++) name = fileName(named).replace(/\.\w+$/, `_${n}$&`);
     used.add(name);
-    files.push({ name, blob: shot.blob });
+    files.push({ name, blob });
   }
   return files;
 }
@@ -1861,8 +2020,10 @@ function saveFile(blob, name) {
 async function download(shots) {
   if (ios && canShare) return share(shots);
   try {
-    const files = await filesFor(shots);
-    if (ios) holdToSave(shots[0]);
+    const size = await askSize(shots);
+    if (!size) return;
+    const files = await filesFor(shots, size);
+    if (ios) holdToSave(shots[0], files[0]?.blob);
     else if (files.length === 1) saveFile(files[0].blob, files[0].name);
     else if (touch) {
       for (const { blob, name } of files) {
@@ -1876,19 +2037,23 @@ async function download(shots) {
 }
 
 // Without a share sheet (such as inside Messenger's own browser) iOS can still save a picture by holding it.
-function holdToSave(shot) {
+function holdToSave(shot, blob) {
   view(shot);
+  if (blob && blob !== shot.blob) { const url = URL.createObjectURL(blob); showLarge(url); setTimeout(() => URL.revokeObjectURL(url), 60000); }
   $("tip").hidden = false;
 }
 
 async function share(shots) {
+  let size;
   try {
-    const files = (await filesFor(shots)).map(({ name, blob }) => new File([blob], name, { type: blob.type }));
+    size = await askSize(shots);
+    if (!size) return;
+    const files = (await filesFor(shots, size)).map(({ name, blob }) => new File([blob], name, { type: blob.type }));
     await navigator.share({ files });
   } catch (error) {
     if (error.name === "AbortError") return; // closed the sheet
     if (error.name === "NotAllowedError") say("The pictures are ready now. Tap again to save.");
-    else if (ios) holdToSave(shots[0]);
+    else if (ios) holdToSave(shots[0], size && shots[0].full?.blob);
     else say("Sharing didn't work. Use Download instead.");
   }
 }
@@ -1910,6 +2075,39 @@ function iconButton(icon, label, onclick) {
   button.innerHTML = `<svg aria-hidden="true"><use href="#${icon}"/></svg>`;
   button.onclick = onclick;
   return button;
+}
+
+// What a ray traced photo is busy with. The first one gets the whole list, because its programs have to be compiled; later ones only a line, and only if they take a while.
+const MAKING = { pictures: "Loading pictures of the room and the table", spill: "Working out the spill", compile: "Compiling shaders, first time only", trace: "Tracing light" };
+let making = null;
+news = ({ begin, step, part, text = "", detail = [], failed, over }) => {
+  const box = $("making"), now = performance.now();
+  if (over) { clearTimeout(making?.late); clearInterval(making?.tick); if (!making?.failed) box.hidden = true; making = null; return; }
+  if (failed) { if (making) making.failed = true; if (!making && !$("viewer").open) return; box.hidden = false; box.querySelector("ol").textContent = ""; box.querySelector("b").hidden = false; box.querySelector("b").textContent = "That didn't work"; box.querySelector("p").textContent = failed; return; }
+  if (begin) { clearInterval(making?.tick); making = { all: true, steps: begin.map(id => ({ id })), begun: now }; making.steps[0].begun = now; making.tick = setInterval(showMaking, 250); }
+  making ||= { steps: [{ id: step, begun: now }], begun: now, late: setTimeout(() => { if (making) { making.shown = true; showMaking(); } }, 500) };
+  if (step) {
+    const at = making.steps.findIndex(s => s.id === step);
+    making.steps.forEach((s, i) => { if (i < at && !s.done) { s.begun ??= now; s.done = now; } });
+    if (at >= 0) Object.assign(making.steps[at], { begun: making.steps[at].begun ?? now, part, text }, part >= 1 && { done: now });
+    making.detail = detail;
+  }
+  showMaking();
+};
+function showMaking() {
+  if (!making || making.failed || !making.all && !making.shown) return;
+  const box = $("making"), place = $("viewer").open ? $("stage") : $("status").parentNode, [title, list, small] = box.children, secs = ms => `${(ms / 1000).toFixed(1)} s`, now = performance.now();
+  if (box.parentNode !== place) place === $("stage") ? place.append(box) : $("status").after(box);
+  title.textContent = making.all ? "Getting the ray tracer ready" : ""; title.hidden = !making.all;
+  while (list.children.length > making.steps.length) list.lastChild.remove();
+  making.steps.forEach((s, i) => {
+    const row = list.children[i] || list.appendChild(element("li", "", element("span"), element("em"), element("small"))), [name, time, more] = row.children, state = s.done ? "done" : s.begun ? "now" : "";
+    if (row.className !== state) row.className = state;
+    name.textContent = MAKING[s.id]; time.textContent = s.begun ? secs((s.done || now) - s.begun) : ""; more.textContent = s.done ? "" : s.text || "";
+    row.style.setProperty("--part", s.done ? 1 : s.part || 0);
+  });
+  small.textContent = making.all ? (making.detail || []).join(" · ") : "";
+  box.hidden = false;
 }
 
 function say(text) {
@@ -2020,7 +2218,8 @@ function layOut() {
   $("summary").textContent = `${shots.length} ${shots.length === 1 ? "photo" : "photos"} on ${phones.length} ${phones.length === 1 ? "phone" : "phones"}`;
   $("newForAll").hidden = phones.length < 2;
   $("onePhoneEach").hidden = phones.length === shots.length;
-  $("undo").disabled = $("viewUndo").disabled = !past.length;
+  $("undo").disabled = $("viewUndo").disabled = $("editUndo").disabled = !past.length;
+  $("editRedo").disabled = !ahead.length;
   if (focused?.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
   if (viewing && !shots.includes(viewing)) $("viewer").close();
   else if (viewing) showDetails();
@@ -2031,7 +2230,8 @@ const clock = view => `${pad(view.hour)}:${pad(view.minute)}`;
 function view(shot) {
   $("tip").hidden = true;
   viewing = shot;
-  if (shot.url) $("large").src = shot.url;
+  hideLive();
+  if (shot.url) showLarge(shot.url);
   else $("large").removeAttribute("src");
   showDetails();
   if (!$("viewer").open) $("viewer").showModal();
@@ -2140,7 +2340,8 @@ function toggleSettings(open = $("settings").hidden) {
 }
 $("openSettings").onclick = () => toggleSettings();
 $("closeSettings").onclick = () => toggleSettings(false);
-$("undo").onclick = $("viewUndo").onclick = undo;
+$("undo").onclick = $("viewUndo").onclick = $("editUndo").onclick = undo;
+$("editRedo").onclick = redo;
 $("rerunAll").onclick = () => rerun(allShots());
 $("selectedRerun").onclick = () => rerun(chosen());
 $("viewRerun").onclick = () => rerun([viewing]);
@@ -2161,9 +2362,10 @@ $("selectedRemove").onclick = () => removeShots(chosen());
 
 $("close").onclick = () => $("viewer").close();
 $("viewer").onclose = () => { viewing = null; toggleEdit(false); };
-$("viewer").onclick = e => { if (e.target === $("viewer") || e.target === $("stage")) $("viewer").close(); };
+$("viewer").onclick = e => { if ($("edit").hidden && (e.target === $("viewer") || e.target === $("stage"))) $("viewer").close(); };
+$("viewer").oncancel = e => { if (e.target === $("viewer") && !$("find").hidden) { e.preventDefault(); toggleFind(false); } };
 $("viewer").onkeydown = e => {
-  if (e.target.matches("#edit *")) return;
+  if (e.target.matches("#edit *, #editBar *")) return;
   if (e.key === "ArrowLeft") turn(-1);
   if (e.key === "ArrowRight") turn(1);
   if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) reroll(viewing);
@@ -2193,7 +2395,7 @@ document.body.classList.toggle("touch", touch);
 // Swipe sideways in the viewer; leaves pinching and holding alone.
 let swipe = null;
 $("stage").addEventListener("touchstart", e => {
-  swipe = e.touches.length === 1 && (window.visualViewport?.scale ?? 1) < 1.05 ? e.touches[0] : null;
+  swipe = !aiming() && !showsHits() && e.touches.length === 1 && (window.visualViewport?.scale ?? 1) < 1.05 ? e.touches[0] : null;
 }, { passive: true });
 $("stage").addEventListener("touchend", e => {
   if (!swipe) return;
@@ -2204,9 +2406,10 @@ $("stage").addEventListener("touchend", e => {
 
 document.addEventListener("keydown", e => {
   if ($("faces").open || e.target.matches("select, input:not([type=checkbox], [type=range])")) return;
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+  const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
     e.preventDefault();
-    undo();
+    if (key === "y" || e.shiftKey) redo(); else undo();
   } else if (e.key === "Escape" && !viewing) {
     if (!$("settings").hidden) toggleSettings(false);
     else if (selected.size) unselect();
@@ -2241,6 +2444,7 @@ showSettings();
 ready = loadAssets();
 if (ios) afterCrash();
 ready.catch(() => say("The icons didn't load. Reload the page."));
+ready.then(() => setTimeout(() => { if (settings.snapChance > 0) try { startChip(); } catch (e) { console.error(e); } }, 300), () => {}); // the camera gets ready before the first photo
 
 // ---------- editing one screenshot by hand ----------
 
@@ -2274,11 +2478,11 @@ const yearsOf = id => {
   const { when } = FRAMES[id], first = when[0][0].slice(0, 4), last = Math.min(new Date(new Date(when[when.length - 1][1]) - 864e5).getFullYear(), new Date().getFullYear());
   return first === String(last) ? first : `${first}–${last}`;
 };
-// A field that doesn't work here stays, greyed out, and says why.
+// Only what works here is shown. Who searches for the rest reads why it isn't.
 function allow(id, works, why) {
-  const label = $(id).closest("label"), note = label.querySelector("small") || label.appendChild(document.createElement("small"));
+  const row = $(id).closest(".row"), note = row.querySelector("small") || row.appendChild(document.createElement("small"));
   $(id).disabled = !works;
-  label.classList.toggle("off", !works);
+  row.classList.toggle("off", !works);
   note.textContent = works ? "" : why;
 }
 const onlyOn = ids => ids.length > 3 ? "Not on this phone: its real look wasn't found" : `Only on ${ids.map(id => PHONES[id].name).join(" and ")}`;
@@ -2291,7 +2495,14 @@ function toggleEdit(open = $("edit").hidden) {
   $("edit").hidden = !open;
   $("viewer").classList.toggle("editing", open);
   $("viewEdit").setAttribute("aria-expanded", open);
-  if (open) showEdit();
+  $("editBar").hidden = !open;
+  if (!open && !following) dropSketch();
+  $("large").draggable = !open; // a finger on it aims the camera instead of carrying it off
+  toggleFind(false);
+  compare(false);
+  letGo();
+  showHint();
+  if (open) { showEdit(); $("editClose").focus({ preventScroll: true }); } else start = null;
 }
 
 $("editPhone").append(...Object.entries(PHONES).map(([id, { name }]) => new Option(name, id)));
@@ -2300,10 +2511,11 @@ $("editMark").append(...Object.entries(MARK_NAMES).map(([id, name]) => new Optio
 
 function showEdit() {
   const { view } = viewing, manual = manualOf(viewing);
-  const set = (id, value) => { if (document.activeElement !== $(id)) $(id).value = value; };
+  const set = (id, value) => { if (afresh || document.activeElement !== $(id)) $(id).value = value; };
   set("editPhone", view.phone);
   set("editTime", localTime(view.time));
   set("editBattery", view.battery);
+  showValue($("editBattery-now"), `${view.battery}%`);
   $("editCharging").checked = view.charging;
   set("editSignal", view.signal);
   set("editWifi", view.wifi);
@@ -2337,25 +2549,40 @@ function showEdit() {
   allow("editCrop", canCrop(view.phone, view.time), CROP_PHONES.includes(view.phone) ? "This phone couldn't crop yet on that date" : "This phone couldn't crop screenshots");
   $("editCrop").value = view.crop ? "yes" : "no";
   $("editSnapped").value = view.snapped ? "yes" : "no";
-  for (const id of ["editSurface", "editLight", "editGlass", "editCase", "editFlash"]) allow(id, Boolean(view.snapped), "For a photo of the screen");
+  for (const id of ["editCamera", "editSurface", "editLight", "editGlass", "editCase", "editFlash", "editEdges", "editTrace", "liquidPreset", "layerPreset", ...Object.keys(KNOBS).map(id => `knob-${id}`)]) allow(id, Boolean(view.snapped), "For a photo of the screen");
+  showCameras(view, manual.snapCamera);
+  showSizes(view.snapped);
+  showModes(view.snapped);
+  allow("editFlash", Boolean(view.snapped) && CAMERA_PHONES[view.snapped.camera]?.flash !== 0, view.snapped ? "This camera has none" : "For a photo of the screen");
   set("editSurface", view.snapped?.surface || "table");
   set("editGlass", view.snapped?.kind || "clean");
+  if (view.snapped?.held && view.snapped.focus?.behind) allow("knob-blur", false, "The room behind is in focus");
   allow("editHand", Boolean(view.snapped?.held), "For a phone that is held up");
   set("editHand", view.snapped?.hand ? "yes" : "no");
   set("editCase", view.snapped?.cover || "none");
+  set("editEdges", view.snapped?.edges ? "yes" : "no");
   set("editLight", view.snapped?.light || "day");
   $("editFlash").value = view.snapped?.flash ? "yes" : "no";
   allow("editSnapped", snapWorks !== false, "Not in this browser");
-  $("snapKnobs").hidden = !view.snapped;
+  $("editSnapped").closest(".row").hidden = !view.snapped; // until then a button offers it
+  for (const button of $("edit").querySelectorAll(".makePhoto")) { button.disabled = snapWorks === false; button.textContent = snapWorks === false ? "Not in this browser" : "Make it a photo of the screen"; }
+  for (const node of $("edit").querySelectorAll(".offer")) node.hidden = Boolean(view.snapped);
+  for (const node of $("edit").querySelectorAll(".photo")) node.hidden = !view.snapped;
+  showLiquid(view.snapped?.liquid);
+  showLayer(view.snapped?.layer);
   if (view.snapped) {
-    for (const id in KNOBS) { const input = $(`knob-${id}`), value = view.snapped.set[id]; if (document.activeElement !== input) input.value = value; $(`knob-${id}-now`).textContent = value; }
+    for (const id in KNOBS) { const input = $(`knob-${id}`), value = pickedBy(id, view.snapped); if (afresh || document.activeElement !== input) input.value = value; showValue($(`knob-${id}-now`), knobText(id, value)); }
+    showAim();
+    showPicks(view, view.snapped);
+    showRings();
+    showParts();
     $("breakAgain").disabled = !view.snapped.set.cracks && !view.snapped.set.film;
-    $("knobsReset").disabled = !manual.snapSet || !Object.keys(manual.snapSet).length;
   }
+  $("knobsReset").hidden = !view.snapped || !manual.snapSet || !Object.keys(manual.snapSet).length;
   $("editInside").value = view.inside ? "yes" : "no";
   $("editLastShot").value = view.lastShot ? "yes" : "no";
-  $("editScribble").disabled = !canScribble(view);
-  $("editScribble").replaceChildren(new Option(canScribble(view) ? "None" : "Nothing to hide here", "none"),
+  allow("editScribble", canScribble(view), "Nothing to hide here");
+  $("editScribble").replaceChildren(new Option("None", "none"),
     ...canScribble(view) ? scribblesFor(view.phone, view.time).map(id => new Option(SCRIBBLES[id], id)) : []);
   $("editScribble").value = canScribble(view) && view.scribble?.kind || "none";
   // Every app; one from another time says when that was, and choosing it moves the date.
@@ -2375,7 +2602,133 @@ function showEdit() {
   }));
   $("routeEmpty").hidden = view.passes.length > 0;
   $("editReset").disabled = !Object.keys(manual).length;
+  tidy();
+  keepStart();
 }
+
+// ---------- the panel: tabs, More, search, putting one thing back ----------
+let tab = "phone";
+const opened = new Set(); // the groups whose More is open
+const panes = [...$("edit").querySelectorAll(".pane")], groups = [...$("edit").querySelectorAll(".group")];
+const nameOf = row => row.dataset.name || row.querySelector("label, span, h3").textContent;
+const plain = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ł", "l");
+function showValue(button, text) { button.dataset.now = text; button.replaceChildren(icon("undo"), String(text)); }
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  return svg;
+}
+// What was set by hand for this row. Without it, chance decides again.
+function changed({ dataset: { field, knob, liquid, layer } }) {
+  const manual = manualOf(viewing);
+  if (field) return manual[field] !== undefined;
+  if (knob) return manual.snapSet?.[knob] !== undefined;
+  if (layer) { const own = viewing.view.snapped?.layer; return Boolean(own && layerBase && own[layer] !== layerBase[layer]); }
+  const now = viewing.view.snapped?.liquid;
+  return Boolean(liquid && now && liquidBase && now[liquid] !== liquidBase[liquid]);
+}
+function putBack({ dataset: { field, knob, liquid, layer } }) {
+  typing = null;
+  if (field === "name" || field === "avatar") { remember(); setPerson({ [field]: undefined }); }
+  else if (knob) { const { [knob]: _, ...rest } = manualOf(viewing).snapSet; setManual("snapSet", rest); }
+  else if (liquid) setLiquid({ ...liquidNow(), [liquid]: liquidBase[liquid] });
+  else if (layer) setLayer({ ...layerNow(), [layer]: layerBase[layer] });
+  else { remember(); const { [field]: _, ...rest } = manualOf(viewing); viewing.step = { ...viewing.step, manual: Object.keys(rest).length ? rest : undefined }; }
+  typing = null;
+  afresh = true;
+  try { update(); } finally { afresh = false; }
+}
+function tidy() {
+  const find = $("find").hidden ? "" : plain($("findText").value.trim()), hits = row => plain(`${nameOf(row)} ${row.dataset.words || ""} ${row.closest(".group").querySelector("h3").textContent}`).includes(find);
+  $("edit").classList.toggle("finding", Boolean(find));
+  $("tabs").hidden = !$("find").hidden;
+  for (const row of $("edit").querySelectorAll(".row, .group[data-field]")) {
+    const back = row.querySelector(".back"), on = changed(row);
+    if (back) {
+      const name = nameOf(row);
+      back.classList.toggle("changed", on);
+      if (back.classList.contains("val")) { back.disabled = !on; back.setAttribute("aria-label", on ? `${back.dataset.now}. Put back: ${name}` : `${name}: ${back.dataset.now}`); }
+      else { back.hidden = !on; back.setAttribute("aria-label", `Put back: ${name}`); }
+      back.title = on ? "Put back" : "";
+    }
+    row.classList.toggle("miss", Boolean(find) && !hits(row));
+  }
+  for (const group of groups) {
+    const rows = [...group.querySelectorAll(".row")], shows = row => !row.hidden && !row.classList.contains("miss") && (find || !row.classList.contains("off")) && !row.parentNode.closest("[hidden]:not(.extra, .group, .pane)"), extra = group.querySelector(".extra"), more = group.querySelector(".more");
+    group.hidden = rows.length ? !rows.some(shows) : group.classList.contains("miss");
+    if (!extra) continue;
+    const open = Boolean(find) || opened.has(group), names = [...extra.querySelectorAll(".row")].filter(row => shows(row)).map(row => nameOf(row).toLowerCase());
+    extra.hidden = !open;
+    more.hidden = Boolean(find) || !names.length;
+    more.setAttribute("aria-expanded", open);
+    more.replaceChildren(open ? "Less" : "More", element("small", "", open ? "" : names.join(", ")));
+  }
+  for (const pane of panes) pane.hidden = find ? ![...pane.querySelectorAll(".group")].some(group => !group.hidden) : pane.id !== `pane-${tab}`;
+  showHint();
+  $("findNone").hidden = !find || panes.some(pane => !pane.hidden);
+  for (const button of $("tabs").children) { const on = button.id === `tab-${tab}`; button.setAttribute("aria-selected", on); button.tabIndex = on ? 0 : -1; }
+}
+function chooseTab(id) {
+  tab = id;
+  tidy();
+  $("editBody").scrollTop = 0;
+  const button = $(`tab-${id}`), strip = $("tabs"); // not scrollIntoView: it moves the page too
+  strip.scrollLeft = button.offsetLeft - strip.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+}
+for (const button of $("tabs").children) button.onclick = () => chooseTab(button.id.slice(4));
+$("tabs").onkeydown = e => {
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key], all = [...$("tabs").children];
+  if (!by) return;
+  e.preventDefault();
+  const next = all[(all.findIndex(button => button.id === `tab-${tab}`) + by + all.length) % all.length];
+  next.click(); next.focus({ preventScroll: true });
+};
+for (const group of groups) {
+  const more = group.querySelector(".more");
+  if (more) more.onclick = () => { if (!opened.delete(group)) opened.add(group); tidy(); };
+}
+$("edit").addEventListener("click", e => {
+  const back = e.target.closest(".back"), row = back?.closest("[data-field], [data-knob], [data-liquid], [data-layer]");
+  if (row && changed(row)) putBack(row);
+});
+for (const button of $("edit").querySelectorAll(".makePhoto")) button.onclick = () => { typing = null; setManual("snapped", "yes"); };
+function toggleFind(open) {
+  if (open === !$("find").hidden) return;
+  $("find").hidden = !open;
+  $("findText").value = "";
+  if (viewing) tidy();
+  if (open) $("findText").focus();
+}
+$("findOpen").onclick = () => toggleFind($("find").hidden);
+$("findClose").onclick = () => { toggleFind(false); $("findOpen").focus({ preventScroll: true }); };
+$("findText").onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); $("findClose").click(); } };
+$("findText").oninput = () => { tidy(); $("editBody").scrollTop = 0; };
+
+// Hold to compare: the picture as it was when Edit was opened on it.
+let start = null; // { shot, step, photo, blob }
+function keepStart() {
+  const shot = viewing;
+  if (!shot || $("edit").hidden) return;
+  if (start?.shot !== shot) { compare(false); start = { shot, step: shot.step, photo: shot.photo, blob: null }; }
+  if (!start.blob && shot.made && shot.made === shot.wanted && shot.step === start.step && shot.photo === start.photo) start.blob = shot.blob;
+  $("compare").disabled = !start.blob || start.blob === shot.blob;
+}
+function compare(on) {
+  const before = $("asBefore");
+  if (on === !before.hidden || on && (!start?.blob || $("compare").disabled)) return;
+  if (on) before.src = URL.createObjectURL(start.blob);
+  else { URL.revokeObjectURL(before.src); before.removeAttribute("src"); }
+  before.hidden = !on;
+  showRings();
+  $("stage").classList.toggle("comparing", on);
+}
+$("compare").onpointerdown = e => { if (e.button) return; $("compare").setPointerCapture(e.pointerId); compare(true); };
+for (const end of ["onpointerup", "onpointercancel", "onlostpointercapture", "onblur"]) $("compare")[end] = () => compare(false);
+$("compare").onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); compare(true); } };
+$("compare").onkeyup = () => compare(false);
+$("compare").oncontextmenu = e => e.preventDefault();
 
 // The view catches up a moment later, so quick taps build on what was typed in.
 const route = () => manualOf(viewing).passes || viewing.view.passes;
@@ -2387,10 +2740,10 @@ function setRoute(passes) {
 $("viewEdit").onclick = () => toggleEdit();
 $("editClose").onclick = () => toggleEdit(false);
 $("edit").onsubmit = e => e.preventDefault();
-$("edit").addEventListener("focusin", () => { typing = null; });
+for (const event of ["focusin", "pointerdown"]) $("edit").addEventListener(event, () => { typing = null; });
 $("editPhone").onchange = e => chooseModel(phoneOf(viewing), e.target.value);
 $("editTime").onchange = e => { const time = new Date(e.target.value).getTime(); if (time) setManual("time", time); };
-$("editBattery").oninput = e => { const n = Math.round(Number(e.target.value)); if (e.target.value && n >= 1 && n <= 100) setManual("battery", n); };
+$("editBattery").oninput = e => { showValue($("editBattery-now"), `${e.target.value}%`); setManual("battery", e.target.valueAsNumber); };
 $("editCharging").onchange = e => setManual("charging", e.target.checked);
 $("editSignal").onchange = e => setManual("signal", Number(e.target.value));
 $("editWifi").onchange = e => setManual("wifi", Number(e.target.value));
@@ -2405,24 +2758,428 @@ $("editSurface").replaceChildren(...[["Lying on", LYING_ON], ["Held up in", HELD
 }));
 $("editCase").replaceChildren(...Object.entries(COVERS).map(([id, name]) => new Option(name, id)));
 $("editHand").onchange = e => setManual("snapHand", e.target.value);
+$("editEdges").onchange = e => setManual("snapEdges", e.target.value);
 $("editCase").onchange = e => setManual("snapCase", e.target.value);
 $("editGlass").replaceChildren(...Object.entries(GLASS_NAMES).map(([id, name]) => new Option(name, id)));
 // Choosing a kind of glass or light starts its sliders afresh.
 const without = ids => Object.fromEntries(Object.entries(manualOf(viewing).snapSet || {}).filter(([id]) => !ids.includes(id)));
 $("editGlass").onchange = e => { const rest = without(["cracks", "scratches", "prints", "crumbs", "film", "dead"]); setManual("snapGlass", e.target.value); viewing.step.manual.snapSet = rest; };
 $("editLight").onchange = e => { const rest = without(["room"]); setManual("snapLight", e.target.value); viewing.step.manual.snapSet = rest; };
-for (const [id, [group, name, min, max]] of Object.entries(KNOBS)) {
-  if (!$(`knobs-${group}`)) { const title = element("h3", "", group); title.id = `knobs-${group}`; $("snapKnobs").append(title); }
-  const input = element("input", ""), now = element("output", "");
-  Object.assign(input, { type: "range", id: `knob-${id}`, min, max, step: 1 });
-  now.id = `knob-${id}-now`;
-  input.oninput = () => { now.textContent = input.value; setManual("snapSet", { ...manualOf(viewing).snapSet, [id]: input.valueAsNumber }); };
-  $("snapKnobs").append(element("label", "knob", element("span", "", name), input, now));
+// Degrees and centimetres where they mean something.
+const knobText = (id, value) => ["high", "side", "turn", "lay", "lampTurn", "shakeWay"].includes(id) ? `${Math.round(value)}°` : id === "far" ? viewing.seen ? `${Math.round(viewing.seen.usual * value / 100)} cm` : `${value}%` : ["layX", "layY", "handUp", "dirtX", "dirtY", "scratchX", "scratchY", "lift", "wetX", "wetY"].includes(id) ? `${Math.round(value)} mm` : Math.round(value);
+function setKnobs(values) {
+  const set = { ...manualOf(viewing).snapSet, ...values };
+  if ("tilt" in values) for (const id of AIMED) delete set[id]; // the slant decides again where the camera is
+  setManual("snapSet", set);
 }
-$("snapAgain").onclick = () => { typing = null; setManual("snapSeed", int(1, 2 ** 31)); };
-$("breakAgain").onclick = () => { typing = null; setManual("snapBreak", int(1, 2 ** 31)); };
+// A slider, its name, and its number: tapping a changed number puts it back.
+function slider(place, id, name, min, max, step, oninput) {
+  const alone = place.parentNode.matches(".group") && ["cracks", "film", "dead"].includes(place.dataset.knob); // the heading already says what it is
+  const input = element("input", ""), now = element("button", "val back"), label = element("label", "", alone ? "Amount" : name);
+  if (alone) input.setAttribute("aria-label", name);
+  place.dataset.name = name;
+  Object.assign(input, { type: "range", id, min, max, step });
+  label.htmlFor = id;
+  now.type = "button";
+  now.id = `${id}-now`;
+  input.oninput = () => oninput(input, now);
+  place.classList.add("row", "slider");
+  place.append(label, input, now);
+}
+for (const [id, [, name, min, max]] of Object.entries(KNOBS))
+  slider($("edit").querySelector(`[data-knob=${id}]`), `knob-${id}`, name, min, max, 1, (input, now) => { showValue(now, knobText(id, input.valueAsNumber)); setKnobs({ [id]: input.valueAsNumber }); });
+// ---------- one thing anew, the rest as it was ----------
+const locksOf = shot => manualOf(shot).snapLocks || [];
+// Gives these parts new seeds. Their sliders and menus go back to chance where that is what makes them different; how much is broken stays.
+function anew(parts, whole = true) {
+  const manual = { ...manualOf(viewing) }, s = viewing.view.snapped, set = { ...manual.snapSet };
+  parts = parts.filter(part => !locksOf(viewing).includes(part));
+  if (!s || !parts.length) return;
+  manual.snapSeeds = { ...manual.snapSeeds };
+  for (const part of parts) {
+    manual.snapSeeds[part] = int(1, 2 ** 31);
+    for (const id of PARTS[part][1]) if (DERIVED.includes(id)) delete set[id];
+    if (part === "cracks") delete manual.snapHits;
+    if (part === "foil") delete manual.snapFoil;
+    if (whole && ["angle", "light", "camera"].includes(part)) {
+      for (const id of PARTS[part][1]) delete set[id];
+      for (const field of PARTS[part][2]) if (!["snapCamera", "snapSize", "snapMode", "snapTrace"].includes(field)) delete manual[field];
+    }
+    if ((part === "light" || part === "place") && !parts.includes("camera")) set.blur ??= s.set.blur; // a camera sees less sharply in the dark, but only the light was asked for
+    if (part === "place") {
+      const [here] = [LYING_ON, HELD_IN].filter(places => s.surface in places);
+      manual.snapSurface = pick(Object.keys(here).filter(id => id !== s.surface)); // lying stays lying: a hand doesn't appear by itself
+      if (s.surface !== "street" && manual.snapSurface !== "street") manual.snapLight ??= s.light; // the same light in another place
+    }
+    if (part === "camera") delete manual.snapFocus;
+    if (part === "liquid") manual.snapLiquid = s.liquid ? { ...s.liquid, seed: int(0, 999999) } : liquidOf(pick(Object.keys(LIQUIDS)), int(0, 999999));
+    if (part === "layer") manual.snapLayer = s.layer ? { ...s.layer, seed: int(0, 999999) } : layerOf("fresh", int(0, 999999));
+    const amount = { cracks: "cracks", foil: "film", display: "dead" }[part];
+    if (whole && amount && !s.set[amount]) set[amount] = int(45, 90); // there was none yet
+  }
+  manual.snapSet = set;
+  remember();
+  typing = null;
+  viewing.step = { ...viewing.step, manual };
+  updateSoon();
+}
+for (const [part, [name]] of Object.entries(PARTS)) {
+  const again = element("button", "", icon("reroll"), "New"), lock = element("button", "lock", "Lock");
+  again.type = lock.type = "button";
+  again.id = `new-${part}`; lock.id = `lock-${part}`;
+  again.setAttribute("aria-label", `New: ${name}`);
+  again.onclick = () => anew([part]);
+  lock.onclick = () => { typing = null; const now = locksOf(viewing); setManual("snapLocks", now.includes(part) ? now.filter(one => one !== part) : [...now, part]); showParts(); };
+  const head = element("span", "photo", again, lock);
+  $("edit").querySelector(`[data-part=${part}] .head`).append(head);
+}
+function showParts() {
+  const locks = locksOf(viewing);
+  for (const part of Object.keys(PARTS)) {
+    const on = locks.includes(part), lock = $(`lock-${part}`);
+    lock.textContent = on ? "Locked" : "Lock";
+    lock.setAttribute("aria-pressed", on);
+    lock.setAttribute("aria-label", `${on ? "Unlock" : "Lock"}: ${PARTS[part][0]}`);
+    $(`new-${part}`).disabled = on;
+  }
+}
+$("snapAgain").onclick = () => anew(["angle", "light", "camera"], false);
+$("breakAgain").onclick = () => anew(OF_GLASS, false);
+
+// ---------- what chance picked, and changing it ----------
+const ROOM_NAMES = ["Big window and a lamp", "Curtains, evening", "Small spotlights", "Window at sunset", "Lamp on the wall", "Window to the garden", "Arched windows", "Hanging lamp", "Window with dark curtains", "Ceiling panel, dark curtains", "Strip lights", "Square ceiling light"];
+$("editBeside").append(...Object.entries(BESIDE_NAMES).map(([id, name]) => new Option(name, id)));
+$("editRoom").append(...ROOM_NAMES.map((name, i) => new Option(name, i)));
+$("editCrack").append(...Object.entries(CRACK_KINDS).map(([id, name]) => new Option(name, id)));
+$("editCrack").prepend(new Option("By chance", ""));
+// Some things are only known once the photo is drawn.
+const pickedBy = (id, s) => id in s.fine || !viewing.seen ? s.set[id] : id === "glow" ? viewing.seen.glow ?? s.set[id] : id === "lift" ? viewing.seen.foil?.[1] ?? s.set[id] : id === "deadX" ? viewing.seen.dead[0] : id === "deadY" ? viewing.seen.dead[1] : viewing.seen.spot && (id === "flashX" || id === "flashY") ? Math.round(Math.min(100, Math.max(0, viewing.seen.spot[id === "flashX" ? 0 : 1]))) : s.set[id];
+const hexFrom = light => { const top = Math.max(...light, 0.001); return hexOf(light.map(n => Math.max(0, n / top) ** (1 / 2.2))); };
+function showPicks(view, s) {
+  const { set } = s, seen = viewing.seen || {}, held = "For a phone that lies on something", put = (id, value) => { if (afresh || document.activeElement !== $(id)) $(id).value = value; };
+  const only = (ids, works, why) => { if (!works) for (const id of ids) allow(id, false, why); };
+  for (const id of ["editCoat", "editPaint", "editKeys", "editSide", "editRoom", "editLamp", "editCrack", "hitSize", "editFoil", "editBroken", "editBeside"]) allow(id, true, "");
+  only(["knob-lay", "knob-layX", "knob-layY", "editBeside"], !s.held, held); put("editBeside", s.beside || "none");
+  only(["editSide", "knob-handUp"], s.hand, "For a hand that holds it");
+  only(["knob-flashX", "knob-flashY"], s.flash, "Needs the flash");
+  only(["knob-roomX", "knob-roomY", "editRoom"], set.mirror > 0, "Needs reflections");
+  only(["knob-bandAt"], set.bands > 0, "Needs dark bands");
+  only(["knob-glow"], s.optics, "For new photos with a chosen camera or Ray traced");
+  only(["knob-shakeWay"], set.shake > 0, "Needs a shaken photo");
+  only(["knob-dirtX", "knob-dirtY"], set.prints > 0 || set.crumbs > 0, "Needs dirt");
+  only(["knob-scratchX", "knob-scratchY"], set.scratches > 0, "Needs scratches");
+  only(["editFoil", "knob-lift"], set.film > 0, "Needs foil");
+  only(["editBroken", "knob-deadX", "knob-deadY"], set.dead > 0, "Needs a broken display");
+  only(["knob-wetX", "knob-wetY"], s.liquid, "Needs liquid");
+  only(["editCrack", "hitSize"], set.cracks > 0, "Needs cracks");
+  only(["editCoat"], s.cover === "colour", "For a coloured case");
+  only(["editPaint"], FRONTS[view.phone].paint?.[1], "This phone has one colour here");
+  only(["editKeys"], FRONTS[view.phone].parts?.some(([kind]) => ["menu", "back", "recent"].includes(kind)), "This phone has no such buttons");
+  $("editTrace").value = s.traced ? "yes" : "no";
+  only(["editTrace"], !s.layer, "The spill needs it");
+  if (s.traced) only(["editHand", "editSide", "knob-handUp", "knob-you", "liquidPreset", "knob-wetX", "knob-wetY", ...(s.camera ? [] : ["knob-flashX", "knob-flashY"])], false, "Not when ray traced");
+  put("editSide", s.left ? "left" : "right"); put("editCrack", s.crack || ""); put("editBroken", s.broke || "");
+  if (seen.lamp) { put("editRoom", seen.room); put("editLamp", s.lamp || hexFrom(seen.lamp)); put("editCoat", s.coat || hexFrom(seen.coat)); put("editPaint", seen.paint); put("editKeys", seen.keysLit ? "on" : "off"); put("editFoil", seen.foil?.[0] ?? 0); }
+}
+for (const [id, field, number] of [["editCoat", "snapCoat"], ["editPaint", "snapPaint", true], ["editKeys", "snapKeys"], ["editSide", "snapSide"], ["editBeside", "snapBeside"], ["editRoom", "snapRoom", true], ["editLamp", "snapLamp"], ["editFoil", "snapFoil", true], ["editBroken", "snapBroken"]])
+  $(id)[$(id).type === "color" ? "oninput" : "onchange"] = e => setManual(field, number ? Number(e.target.value) : e.target.value || undefined);
+$("editCrack").onchange = e => { const kind = e.target.value || undefined; typing = null; setManual("snapCrack", kind); viewing.step.manual.snapHits = undefined; typing = null; };
+
+// ---------- the places it was hit: rings on the picture ----------
+let chosenHit = 0;
+const hitsNow = () => { const s = viewing?.view.snapped; return s?.set.cracks > 0 && (s.hits || viewing.seen?.hits) || []; };
+const showsHits = () => !$("edit").hidden && tab === "damage" && $("find").hidden && Boolean(viewing?.view.snapped) && $("asBefore").hidden;
+function setHits(hits) { hinted.add("hit"); $("hint").hidden = true; setManual("snapHits", hits.map(([x, y, force, star]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(force * 100) / 100, star])); showRings(); }
+function showRings() {
+  const on = showsHits() && viewing.seen, hits = on ? hitsNow() : [], stage = $("stage").getBoundingClientRect(), box = shownPicture().getBoundingClientRect();
+  chosenHit = Math.min(chosenHit, Math.max(0, hits.length - 1));
+  while ($("rings").children.length > hits.length) $("rings").lastChild.remove();
+  hits.forEach((hit, i) => {
+    let ring = $("rings").children[i];
+    if (!ring) { ring = element("button", "ring"); ring.type = "button"; ring.onkeydown = moveByKey; $("rings").append(ring); }
+    const [x, y] = viewing.seen.toPicture(hit[0], hit[1]);
+    ring.style.left = `${box.x - stage.x + x * box.width}px`; ring.style.top = `${box.y - stage.y + y * box.height}px`;
+    ring.hidden = x < 0 || y < 0 || x > 1 || y > 1;
+    ring.setAttribute("aria-label", `Hit ${i + 1} of ${hits.length}. Drag it, or move it with the arrow keys`);
+    ring.setAttribute("aria-pressed", i === chosenHit);
+  });
+  $("hitActs").hidden = !on;
+  $("hitRemove").disabled = hits.length < 2;
+  $("hitAdd").disabled = hits.length >= 8;
+  $("hitRow").hidden = !hits.length;
+  if (hits.length) { if (document.activeElement !== $("hitSize") || afresh) $("hitSize").value = hits[chosenHit][2] * 100; showValue($("hitSize-now"), Math.round(hits[chosenHit][2] * 100)); }
+}
+const within = (x, y) => [clamp(x, 0.6, viewing.seen.bw - 0.6), clamp(y, 0.6, viewing.seen.bh - 0.6)];
+function moveByKey(e) {
+  const by = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key];
+  if (!by) return;
+  e.preventDefault(); e.stopPropagation();
+  chosenHit = [...$("rings").children].indexOf(e.currentTarget);
+  setHits(hitsNow().map((hit, i) => i === chosenHit ? [...within(hit[0] + by[0], hit[1] + by[1]), hit[2], hit[3]] : hit));
+}
+function addHit(x, y) {
+  const { bw, bh } = viewing.seen, inner = Math.min(x, bw - x) > 6 && Math.min(y, bh - y) > 6, hits = hitsNow(), none = !hits.length;
+  if (hits.length >= 8) return;
+  typing = null;
+  chosenHit = hits.length;
+  if (none) { remember(); typing = "snapHits"; const manual = manualOf(viewing); viewing.step = { ...viewing.step, manual: { ...manual, snapSet: { ...manual.snapSet, cracks: 60 } } }; } // there were no cracks yet
+  setHits([...hits, [...within(x, y), none ? 1 : 0.6, inner]]);
+  typing = null;
+}
+let ringGrip = null;
+$("stage").addEventListener("pointerdown", e => {
+  if (!showsHits() || !viewing.seen || e.button || ringGrip) return;
+  const ring = e.target.closest(".ring");
+  if (!ring && e.target.closest("button")) return;
+  const box = shownPicture().getBoundingClientRect(), at = [(e.clientX - box.x) / box.width, (e.clientY - box.y) / box.height];
+  ringGrip = { id: e.pointerId, index: ring ? [...$("rings").children].indexOf(ring) : -1, box, seen: viewing.seen, from: viewing.seen.toGlass(...at), hits: hitsNow(), x: e.clientX, y: e.clientY, moved: false };
+  if (!ring) return;
+  e.preventDefault();
+  $("stage").setPointerCapture(e.pointerId);
+  chosenHit = ringGrip.index;
+  typing = null;
+  showRings();
+});
+$("stage").addEventListener("pointermove", e => {
+  if (ringGrip?.id !== e.pointerId || !(ringGrip.moved ||= Math.hypot(e.clientX - ringGrip.x, e.clientY - ringGrip.y) > 5) || ringGrip.index < 0) return;
+  const { box, seen, from, hits, index } = ringGrip, now = seen.toGlass((e.clientX - box.x) / box.width, (e.clientY - box.y) / box.height);
+  sliding = true;
+  setHits(hits.map((hit, i) => i === index ? [...within(hit[0] + now[0] - from[0], hit[1] + now[1] - from[1]), hit[2], hit[3]] : hit));
+});
+for (const end of ["pointerup", "pointercancel"]) $("stage").addEventListener(end, e => {
+  if (ringGrip?.id !== e.pointerId) return;
+  const { index, moved, from, seen } = ringGrip;
+  ringGrip = null;
+  if (moved || index >= 0) { typing = null; return; }
+  if (end === "pointerup" && from[0] > 0 && from[1] > 0 && from[0] < seen.bw && from[1] < seen.bh) addHit(...from);
+});
+$("hitSize").oninput = e => { const force = e.target.valueAsNumber / 100; if (typing !== "snapHits") typing = null; setHits(hitsNow().map((hit, i) => i === chosenHit ? [hit[0], hit[1], force, hit[3]] : hit)); };
+$("hitAdd").onclick = () => { const { bw, bh } = viewing.seen, at = [[0.5, 0.3], [0.3, 0.6], [0.7, 0.75], [0.6, 0.5], [0.25, 0.2], [0.75, 0.15], [0.4, 0.85], [0.5, 0.65]][hitsNow().length] || [0.5, 0.5]; addHit(at[0] * bw, at[1] * bh); };
+$("hitRemove").onclick = () => { typing = null; const hits = hitsNow().filter((_, i) => i !== chosenHit); chosenHit = 0; setHits(hits); typing = null; };
+addEventListener("resize", () => { if (!$("edit").hidden) showRings(); });
+
+// ---------- moving the camera ----------
+const ANGLES = {
+  above: ["From above", { high: 0, side: 0, turn: 0, far: 110, near: 100 }], side: ["From the side", { high: 14, side: 48, turn: 0, far: 108, near: 100 }],
+  bed: ["Lying in bed", { high: 34, side: -14, turn: 62, far: 85, near: 100 }], close: ["Close-up", { high: 30, side: 12, turn: 0, far: 55, near: 115 }],
+};
+$("angles").append(...[["was", ["As it was", {}]], ...Object.entries(ANGLES)].map(([id, [name, values]]) => {
+  const button = element("button", "", name);
+  button.type = "button";
+  button.id = `angle-${id}`;
+  button.onclick = () => { const set = { ...manualOf(viewing).snapSet }; typing = null; for (const id of PARTS.angle[1]) delete set[id]; setManual("snapSet", { ...set, ...values, ...(id !== "was" && { left: 0, up: 0 }) }); typing = null; };
+  return button;
+}));
+function showAim() {
+  const mine = manualOf(viewing).snapSet || {}, is = values => Object.entries(values).every(([id, n]) => mine[id] === n);
+  for (const button of $("angles").children) { const id = button.id.slice(6); button.setAttribute("aria-pressed", id === "was" ? !PARTS.angle[1].some(one => mine[one] !== undefined) : is(ANGLES[id][1]) && !mine.left && !mine.up); }
+  const focus = view => view?.behind ? "What is behind" : view ? "Where you tapped" : "By chance";
+  $("focusNow").textContent = CAMERA_PHONES[viewing.view.snapped.camera]?.fixed ? "This camera can't focus" : focus(manualOf(viewing).snapFocus);
+}
+// On the Camera tab the picture itself is the handle: drag to look around, pinch or scroll to zoom, two fingers to turn and move, tap to focus.
+const aiming = () => !$("edit").hidden && tab === "camera" && $("find").hidden && Boolean(viewing?.view.snapped);
+const shownPicture = () => $("live").hidden ? $("large") : $("live");
+const hinted = new Set();
+function showHint() {
+  const on = aiming(), hits = showsHits();
+  $("stage").classList.toggle("aiming", on || hits);
+  $("stage").classList.toggle("hitting", hits);
+  $("hint").hidden = !(on && !hinted.has("aim") || hits && !hinted.has("hit"));
+  showRings();
+  $("hint").textContent = hits ? "Tap the glass where it was hit. Drag a ring to move it" : touch ? "Drag to look around, pinch to zoom, tap to focus" : "Drag to look around, scroll to zoom, click to focus";
+}
+const touching = new Map();
+let grip = null, wheelEnd;
+const wrapped = degrees => (degrees % 360 + 540) % 360 - 180;
+function hold(moved) { // starts afresh from where the fingers are now
+  const s = viewing.view.snapped, points = [...touching.values()], [a, b] = points;
+  grip = { shot: viewing, set: { ...s.set, ...manualOf(viewing).snapSet }, at: points.map(p => ({ ...p })), moved, time: performance.now(), size: b && Math.hypot(b.x - a.x, b.y - a.y), way: b && Math.atan2(b.y - a.y, b.x - a.x), box: shownPicture().getBoundingClientRect() };
+}
+$("stage").addEventListener("pointerdown", e => {
+  if (!aiming() || e.button || e.target.closest("button") || touching.size > 1) return;
+  e.preventDefault();
+  if (!touching.size) typing = null;
+  $("stage").setPointerCapture(e.pointerId);
+  touching.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  hold(Boolean(grip?.moved) || touching.size > 1);
+});
+$("stage").addEventListener("pointermove", e => {
+  if (!grip || !touching.has(e.pointerId)) return;
+  if (grip.shot !== viewing) return letGo();
+  touching.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const [a, b] = touching.values(), [a0, b0] = grip.at, dx = a.x - a0.x, dy = a.y - a0.y, limit = (id, n) => clamp(Math.round(n * 10) / 10, KNOBS[id][2], KNOBS[id][3]);
+  if (!grip.moved && Math.hypot(dx, dy) < 6) return;
+  grip.moved = sliding = true;
+  hinted.add("aim"); $("hint").hidden = true;
+  const { set, box } = grip;
+  if (!b) setKnobs({ high: limit("high", set.high - dy / box.height * 110), side: limit("side", set.side + dx / box.width * 90) });
+  else setKnobs({
+    near: limit("near", set.near * Math.hypot(b.x - a.x, b.y - a.y) / Math.max(20, grip.size)), turn: Math.round(wrapped(set.turn + wrapped((Math.atan2(b.y - a.y, b.x - a.x) - grip.way) * 180 / Math.PI)) * 10) / 10,
+    left: limit("left", set.left + ((a.x + b.x - a0.x - b0.x) / 2) / box.width * 100), up: limit("up", set.up + ((a.y + b.y - a0.y - b0.y) / 2) / box.height * 100),
+  });
+});
+function letGo() { touching.clear(); grip = null; $("focusRing").hidden = true; }
+function lift(e) {
+  if (!touching.delete(e.pointerId) || !grip) return;
+  if (touching.size) { hold(true); return; }
+  const { moved, time, box, shot } = grip;
+  grip = null;
+  if (moved) typing = null; // the listener on the window draws the real one
+  else if (e.type === "pointerup" && shot === viewing && performance.now() - time < 600) focusOn((e.clientX - box.x) / box.width, (e.clientY - box.y) / box.height, e.clientX, e.clientY);
+}
+for (const end of ["pointerup", "pointercancel"]) $("stage").addEventListener(end, lift);
+// The camera focuses there. Behind a phone that is held up is the room: then the phone gets soft.
+function focusOn(x, y, clientX, clientY) {
+  const seen = viewing.seen, s = viewing.view.snapped;
+  if (!seen || CAMERA_PHONES[s.camera]?.fixed || x < 0 || y < 0 || x > 1 || y > 1) return;
+  const [cx, cy] = seen.uncut(x, y), behind = s.held && !seen.onPhone(x, y), stage = $("stage").getBoundingClientRect(), set = { ...manualOf(viewing).snapSet, blur: 8 };
+  hinted.add("aim"); $("hint").hidden = true;
+  Object.assign($("focusRing").style, { left: `${clientX - stage.x}px`, top: `${clientY - stage.y}px` });
+  $("focusRing").hidden = false;
+  clearTimeout(focusOn.soon);
+  focusOn.soon = setTimeout(() => { $("focusRing").hidden = true; }, 900);
+  remember();
+  typing = null;
+  viewing.step = { ...viewing.step, manual: { ...manualOf(viewing), snapSet: set, snapFocus: behind ? { behind: true } : { x: Math.round(cx * 1e3) / 1e3, y: Math.round(cy * 1e3) / 1e3 } } };
+  updateSoon();
+}
+$("stage").addEventListener("wheel", e => {
+  if (!aiming()) return;
+  e.preventDefault();
+  hinted.add("aim"); $("hint").hidden = true;
+  clearTimeout(wheelEnd);
+  if (typing !== "snapSet") typing = null;
+  sliding = true;
+  const near = manualOf(viewing).snapSet?.near ?? viewing.view.snapped.set.near;
+  setKnobs({ near: clamp(Math.round(near * Math.exp(-e.deltaY * (e.deltaMode ? 16 : 1) / 700) * 10) / 10, KNOBS.near[2], KNOBS.near[3]) });
+  wheelEnd = setTimeout(() => { typing = null; sliding = false; updateSoon(); }, 350);
+}, { passive: false });
+$("stage").addEventListener("contextmenu", e => { if (aiming()) e.preventDefault(); });
+
+// Another picture on the same screen. The camera looks at it afresh: its brightness and colours follow what it now sees.
+$("swapPicture").onclick = () => $("swapFile").click();
+$("swapFile").onchange = async e => {
+  const [file] = e.target.files, shot = viewing;
+  e.target.value = "";
+  if (!file || !shot) return;
+  $("swapPicture").disabled = true;
+  try {
+    const photo = await inTurn(`opening ${file.name.split(".").pop()}`, () => openPhoto(file));
+    if (!allShots().includes(shot)) { photo.close?.(); return; }
+    remember();
+    typing = null;
+    shot.earlier.push(shot.photo); // undo may want it back
+    Object.assign(shot, { photo, run: ++runs });
+    await update();
+  } catch { say(`Can't open ${file.name}`); } finally { $("swapPicture").disabled = false; }
+};
+// ---------- a drink spilled over it ----------
+const layerNow = () => viewing.view.snapped.layer;
+let layerBase = null; // what the chosen spill is, to put single sliders back to
+function setLayer(layer, fresh = true) { if (fresh) typing = null; viewing.view.snapped.layer = layer; setManual("snapLayer", layer); }
+function showLayer(layer) {
+  $("layerOn").hidden = !layer;
+  $("layerPreset").value = layer ? layer.kind : "none";
+  if (!layer) return;
+  layerBase = layerOf(layer.kind, layer.seed);
+  for (const [id, [, , , , text]] of Object.entries(LAYER_KNOBS)) { const input = $(`layer-${id}`); if (afresh || document.activeElement !== input) input.value = layer[id]; showValue($(`layer-${id}-now`), text(layer[id])); }
+  $("layerType").value = layer.state;
+}
+$("layerPreset").replaceChildren(new Option("None", "none"), ...Object.entries(LAYER_PRESETS).map(([id, { name }]) => new Option(name, id)));
+for (const [place, text] of [["#layer h3", "title"], ["label[for=layerPreset]", "preset"], ["#layerAgain", "again"], ["label[for=layerType]", "type"]]) document.querySelector(place).textContent = LAYER_NAMES[text];
+$("layerType").replaceChildren(...LAYER_TYPES.map((name, i) => new Option(name, i)));
+for (const [id, [name, min, max, step]] of Object.entries(LAYER_KNOBS)) {
+  const place = $("layerKnobs").appendChild(element("div", "")); place.dataset.layer = id;
+  slider(place, `layer-${id}`, name, min, max, step, input => { setLayer({ ...layerNow(), [id]: input.valueAsNumber }, false); showLayer(layerNow()); });
+}
+$("layerPreset").onchange = e => { setLayer(e.target.value === "none" ? null : layerOf(e.target.value, layerNow()?.seed ?? int(0, 999999))); showLayer(layerNow()); };
+$("layerType").onchange = e => { setLayer({ ...layerNow(), state: Number(e.target.value) }); showLayer(layerNow()); };
+$("layerAgain").onclick = () => setLayer({ ...layerNow(), seed: int(0, 999999) });
+
+// ---------- liquid on the glass ----------
+const hexOf = rgb => `#${rgb.map(n => Math.round(n * 255).toString(16).padStart(2, "0")).join("")}`;
+const sameLiquid = (a, b) => LIQUID_FIELDS.every(field => field === "seed" || JSON.stringify(a[field]) === JSON.stringify(b[field])); // another splash of the same is still the same preset
+const liquidNow = () => viewing.view.snapped.liquid;
+let liquidShown = ""; // the preset picked in the list
+let liquidBase = null; // what that preset is, to put single sliders back to
+function sayLiquid(text, bad = false) { $("liquidSay").textContent = text; $("liquidSay").classList.toggle("bad", bad); }
+function setLiquid(liquid, fresh = true) { if (fresh) typing = null; viewing.view.snapped.liquid = liquid; setManual("snapLiquid", liquid); }
+function listLiquids() {
+  const group = (label, options) => { const node = element("optgroup", "", ...options); node.label = label; return node; }, own = savedLiquids();
+  $("liquidPreset").replaceChildren(new Option("None", "none"), group("Ready", Object.entries(LIQUIDS).map(([id, { name }]) => new Option(name, id))), ...(own.length ? [group("Yours", own.map(({ name }) => new Option(name, `own:${name}`)))] : []));
+}
+function showLiquid(liquid) {
+  $("liquidOn").hidden = !liquid;
+  for (const id of ["liquidDownload", "liquidCopy"]) $(id).disabled = !liquid;
+  const fits = value => { const made = value.startsWith("own:") ? savedLiquids().find(({ name }) => `own:${name}` === value)?.liquid : LIQUIDS[value] && liquidOf(value, 0); return made && sameLiquid(made, liquid); };
+  $("liquidPreset").querySelector("[value=changed]")?.remove();
+  if (!liquid) liquidShown = "none";
+  else if (!fits(liquidShown)) liquidShown = [...$("liquidPreset").options].map(({ value }) => value).find(fits) || "changed";
+  if (liquidShown !== "changed") liquidBase = liquid;
+  if (liquidShown === "changed") $("liquidPreset").append(new Option("Your own settings", "changed"));
+  $("liquidPreset").value = liquidShown;
+  $("liquidDelete").hidden = !liquidShown.startsWith("own:");
+  if (!liquid) return;
+  $("liquidMode").value = liquid.pattern_mode;
+  for (const [id, [, , , step]] of Object.entries(LIQUID_KNOBS)) { const input = $(`liquid-${id}`); if (afresh || document.activeElement !== input) input.value = liquid[id]; showValue($(`liquid-${id}-now`), step === 1 ? liquid[id] : Math.round(liquid[id] * 100)); }
+  for (const id of SPLASH_ONLY) $(`liquid-${id}`).parentNode.hidden = liquid.pattern_mode !== "directional_spatter";
+  $("liquidTint").value = hexOf(liquid.tint_rgb);
+}
+listLiquids();
+$("liquidMode").replaceChildren(...Object.entries(LIQUID_MODES).map(([id, name]) => new Option(name, id)));
+for (const [id, [name, min, max, step]] of Object.entries(LIQUID_KNOBS)) {
+  const place = $("edit").querySelector(`[data-liquid=${id}]`) || $("liquidKnobs").appendChild(element("div", ""));
+  place.dataset.liquid = id;
+  slider(place, `liquid-${id}`, name, min, max, step, input => { setLiquid({ ...liquidNow(), [id]: input.valueAsNumber }, false); showLiquid(liquidNow()); });
+}
+$("liquidPreset").onchange = e => {
+  const id = e.target.value, seed = liquidNow()?.seed ?? int(0, 999999);
+  sayLiquid("");
+  if (id === "changed") return;
+  liquidShown = id;
+  setLiquid(id === "none" ? null : id.startsWith("own:") ? savedLiquids().find(({ name }) => `own:${name}` === id)?.liquid || null : liquidOf(id, seed));
+  showLiquid(liquidNow());
+};
+$("liquidMode").onchange = e => { setLiquid({ ...liquidNow(), pattern_mode: e.target.value }); showLiquid(liquidNow()); };
+$("liquidTint").oninput = e => setLiquid({ ...liquidNow(), tint_rgb: [1, 3, 5].map(at => Math.round(parseInt(e.target.value.slice(at, at + 2), 16) / 255 * 1000) / 1000) }, false);
+$("liquidSave").onclick = () => {
+  const name = $("liquidName").value.trim();
+  if (!name) { sayLiquid("Give it a name first.", true); $("liquidName").focus(); return; }
+  if (!storeLiquids([...savedLiquids().filter(one => one.name !== name), { name, liquid: liquidNow() }])) { sayLiquid("This browser doesn't let the site save anything. Download the .json instead.", true); return; }
+  liquidShown = `own:${name}`;
+  $("liquidName").value = "";
+  listLiquids(); showLiquid(liquidNow());
+  sayLiquid(`Saved as ${name}, in this browser.`);
+};
+$("liquidName").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("liquidSave").click(); } };
+$("liquidDelete").onclick = () => {
+  const name = liquidShown.slice(4);
+  storeLiquids(savedLiquids().filter(one => one.name !== name));
+  liquidShown = "changed";
+  listLiquids(); showLiquid(liquidNow());
+  sayLiquid(`${name} is deleted.`);
+};
+$("liquidDownload").onclick = () => saveFile(new Blob([liquidJson(liquidNow())], { type: "application/json" }), `liquid-${liquidShown.replace(/^own:/, "").replace(/[^\p{L}\p{N}_-]+/gu, "-") || "preset"}.json`);
+$("liquidCopy").onclick = async () => {
+  const text = liquidJson(liquidNow());
+  try { await navigator.clipboard.writeText(text); sayLiquid("Copied."); } catch { $("liquidText").value = text; $("liquidText").select(); sayLiquid("Copying isn't allowed here. The JSON is in the box: copy it from there."); }
+};
+function useLiquid(text) {
+  try { const liquid = readLiquid(text); setLiquid(liquid); showLiquid(liquid); sayLiquid("Loaded. Save it to keep it in the list."); } catch (e) { sayLiquid(e.message, true); }
+}
+$("liquidUse").onclick = () => useLiquid($("liquidText").value);
+$("liquidUpload").onclick = () => $("liquidFile").click();
+$("liquidFile").onchange = async e => {
+  const [file] = e.target.files;
+  if (!file) return;
+  const text = file.size > 20000 ? " ".repeat(20001) : await file.text();
+  e.target.value = "";
+  if (viewing?.view.snapped) useLiquid(text);
+};
+$("liquidSchema").textContent = ['schema_version: "1.1" or "1.0" (required)', `pattern_mode: ${Object.keys(LIQUID_MODES).join(" | ")}`, ...Object.entries(LIQUID_KNOBS).map(([id, [, min, max, step]]) => `${id}: ${min} to ${max}${step === 1 ? ", whole" : ""}`), "tint_rgb: [red, green, blue], each 0 to 1", "", "Missing fields come from Water; those new in 1.1 are 0.", "Pale liquids stay clear: only condensation can be cloudy white.", "Numbers out of range are moved into it."].join("\n");
+
 // The small photo is too coarse for the wavy lines.
-$("snapKnobs").addEventListener("pointerdown", e => { sliding = e.target.type === "range" && e.target.id !== "knob-waves"; });
+$("edit").addEventListener("pointerdown", e => { sliding = Boolean(viewing.view.snapped) && e.target.type === "range" && e.target.id !== "knob-waves"; });
 for (const end of ["pointerup", "pointercancel", "blur"]) addEventListener(end, () => {
   if (!sliding) return;
   sliding = false;
@@ -2430,6 +3187,31 @@ for (const end of ["pointerup", "pointercancel", "blur"]) addEventListener(end, 
 });
 $("knobsReset").onclick = () => { typing = null; setManual("snapSet", {}); };
 $("editSurface").onchange = e => setManual("snapSurface", e.target.value);
+// A camera newer than the photo is only there for who wants it.
+function showCameras({ time }, chosen) {
+  const { out, later } = camerasBy(time), group = (label, list, year) => { const node = element("optgroup", "", ...list.map(([id, { name, from }]) => new Option(year ? `${name} (${from.slice(0, 4)})` : name, id))); node.label = label; return node; };
+  $("editCamera").replaceChildren(new Option("Automatic, by year", ""), group("On sale by then", out), ...(later.length ? [group("Not out yet on that date", later, true)] : []));
+  $("editCamera").value = CAMERA_PHONES[chosen] ? chosen : "";
+}
+// Only what that phone's own camera app offered. Without a choice there is no menu.
+function showSizes(snapped) {
+  const own = CAMERA_PHONES[snapped?.camera], all = own ? sizesOf(own).map(([w, h]) => sizeOf(own, `${h}x${w}`)) : [];
+  $("editSize").replaceChildren(...all.map(({ id, w, h, label, unsure }) => new Option(`${label ? `${label}, ` : ""}${h} × ${w}${unsure ? " (not certain)" : ""}`, id)));
+  if (own) $("editSize").value = snapped.size;
+  $("sizeRow").classList.toggle("none", all.length < 2);
+}
+const MODE_NAMES = { one: "Single photo", hdr: "HDR", night: "Night mode" };
+function showModes(snapped) {
+  const own = CAMERA_PHONES[snapped?.camera], all = own ? modesOf(own) : [];
+  $("editMode").replaceChildren(...all.map(id => new Option(MODE_NAMES[id], id)));
+  if (own) $("editMode").value = snapped.flash && own.flash !== 0 ? "one" : modeOf(own, snapped.mode) || "one";
+  $("modeRow").classList.toggle("none", all.length < 2);
+  allow("editMode", !(snapped?.flash && own?.flash !== 0), "With the flash it takes one photo");
+}
+$("editMode").onchange = e => setManual("snapMode", e.target.value);
+$("editTrace").onchange = e => setManual("snapTrace", e.target.value);
+$("editSize").onchange = e => setManual("snapSize", e.target.value);
+$("editCamera").onchange = e => setManual("snapCamera", e.target.value || undefined);
 $("editFlash").onchange = e => setManual("snapFlash", e.target.value);
 $("editBanner").oninput = e => setManual("banner", e.target.value);
 $("editSlide").onchange = e => setManual("slide", e.target.value);
@@ -2454,7 +3236,7 @@ $("addSmall").onclick = () => setRoute([...route(), messengerPass(960)]);
 $("editReset").onclick = () => {
   remember();
   typing = null;
-  viewing.step = { ...viewing.step, manual: undefined };
+  viewing.step = { ...viewing.step, manual: keptOf(viewing) };
   document.activeElement.blur();
   update();
 };

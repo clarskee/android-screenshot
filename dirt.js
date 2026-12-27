@@ -2,14 +2,16 @@
 
 // What years in a pocket leave on the glass: fingerprints, smears and crumbs, and an old protective film with dirt caught under it.
 // The dirt itself is scanned (glass/*.js); this lays it out, 8 dots to the millimetre. Self-contained: it runs in a worker.
-function dirtyGlass(seed, bw, bh, foiled, holes, scans) {
+// Several workers share the work: each makes the rows between `from` and `to` (0 to 1) of the same glass.
+function dirtyGlass(seed, bw, bh, foiled, holes, scans, from = 0, to = 1, onlyFoil = false) {
   const WAVE = Float32Array.from({ length: 4096 }, (_, i) => Math.cos(i / 4096 * 2 * Math.PI)), wave = turns => WAVE[(turns * 4096 + 4096 * 64) & 4095];
   const clamp = (n, min, max) => n < min ? min : n > max ? max : n, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const Q = 8, gw = Math.ceil(bw * Q), gh = Math.ceil(bh * Q);
-  let glassState = seed >>> 0;
+  const Q = 8, gw = Math.ceil(bw * Q), gh = Math.ceil(bh * Q), top = Math.round(gh * from), end = Math.round(gh * to), hypot = (a, b) => Math.sqrt(a * a + b * b);
+  const [asked, long] = typeof foiled === "string" ? foiled.split(",").map(n => n === "" ? null : Number(n)) : []; // which corner comes off, and how far, where somebody chose it
+  let glassState = seed >>> 0, about = null;
   const luck = () => { glassState = glassState + 0x6d2b79f5 | 0; let t = Math.imul(glassState ^ glassState >>> 15, 1 | glassState); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const some = (a, b) => a + luck() * (b - a);
-  const cornered = (x, y, hw, hh, r) => { const qx = Math.abs(x) - hw + r, qy = Math.abs(y) - hh + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
+  const cornered = (x, y, hw, hh, r) => { const qx = Math.abs(x) - hw + r, qy = Math.abs(y) - hh + r; return hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
   // A real scan laid on the glass: `size` is its width in millimetres, turned and moved by chance. Around it there is nothing, or the scan again.
   const lay = (scan, size, { turn = luck() * 6.283, x: ox = luck() * size, y: oy = luck() * size, tiled = true, mix = false, tall = size * scan.h / scan.w } = {}) => {
     const c = Math.cos(turn) / Q, s = Math.sin(turn) / Q, kx = scan.w / size, ky = scan.h / tall, { data, w: tw, h: th } = scan;
@@ -20,13 +22,13 @@ function dirtyGlass(seed, bw, bh, foiled, holes, scans) {
         u -= tu * tw; v -= tv * th;
         if (mixed & 1) u = tw - 0.01 - u;
         if (mixed & 2) v = th - 0.01 - v;
-        if (mixed & 4) [u, v] = [v, u];
+        if (mixed & 4) { const t = u; u = v; v = t; }
       } else if (u < 0 || v < 0 || u >= tw - 1 || v >= th - 1) return 0;
       const iu = Math.min(u | 0, tw - 1), iv = Math.min(v | 0, th - 1), ju = iu + 1 < tw ? iu + 1 : 0, jv = iv + 1 < th ? iv + 1 : 0, fu = u - iu, fv = v - iv;
       return ((data[iv * tw + iu] * (1 - fu) + data[iv * tw + ju] * fu) * (1 - fv) + (data[jv * tw + iu] * (1 - fu) + data[jv * tw + ju] * fu) * fv) / 255;
     };
   };
-  const grime = new Uint8Array(gw * gh * 4), film = foiled && new Uint8Array(gw * gh * 4); // grime: fingerprints, smears, crumbs on top; film: air under it, dirt under it, shiny folds, where it is
+  const grime = onlyFoil ? null : new Uint8Array(gw * (end - top) * 4), film = foiled && new Uint8Array(gw * (end - top) * 4); // grime: fingerprints, smears, crumbs on top; film: air under it, dirt under it, shiny folds, where it is
   const soften = (source, r) => { // twice a box
     const pass = new Uint8Array(source.length), n = 2 * r + 1;
     for (let again = 0; again < 2; again++) {
@@ -39,42 +41,43 @@ function dirtyGlass(seed, bw, bh, foiled, holes, scans) {
     const finger = lay(prints, some(85, 110)), wipe = lay(smear, some(60, 95), { tiled: false, turn: some(-0.6, 0.6), x: some(25, 45), y: some(20, 60) }), speck = lay(crumbs, some(26, 38), { mix: true }), powder = lay(dust, some(55, 80));
     const patchA = luck() * 9, patchB = luck() * 9, patch = (x, y) => 0.5 + 0.28 * wave(x / Q * 0.021 + patchA + 0.35 * wave(y / Q * 0.017 + patchB)) + 0.22 * wave(y / Q * 0.03 - x / Q * 0.013 + patchB);
     // Where people touch: the keyboard, the middle right for the thumb. Swipes wipe the prints into streaks.
-    const right = luck() < 0.8 ? 1 : 0, bump = (x, y, cx, cy, wx, wy) => Math.exp(-(((x - cx) / wx) ** 2) - ((y - cy) / wy) ** 2), touched = (x, y) => Math.min(1, bump(x, y, 0.5, 0.8, 0.6, 0.15) + bump(x, y, right ? 0.72 : 0.28, 0.5, 0.3, 0.25));
+    const right = luck() < 0.8 ? 1 : 0, bump = (x, y, cx, cy, wx, wy) => Math.exp(-(((x - cx) / wx) ** 2) - ((y - cy) / wy) ** 2), acrossA = Float64Array.from({ length: gw }, (_, x) => bump(x / gw, 0.8, 0.5, 0.8, 0.6, 0.15)), acrossB = acrossA.map((_, x) => bump(x / gw, 0.5, right ? 0.72 : 0.28, 0.5, 0.3, 0.25));
     const rw = (gw + 1) >> 1, rh = (gh + 1) >> 1, rubbed = new Uint8Array(rw * rh), smear2 = lay(smear, some(30, 45));
     for (let i = 0, all = Math.floor(some(3, 9)); i < all; i++) { // a thumb turns around the lower corner
       const R = some(0.5, 0.95) * bw, px = right ? bw * some(0.95, 1.15) : bw * some(-0.15, 0.05), py = bh * some(0.72, 0.95), a0 = some(2.7, 3.5), a1 = a0 + some(0.5, 1.1), wide = some(4, 7.5), much = some(0.35, 1), lanes = luck() * 9;
-      for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) {
-        const X = (x * 2 / Q - px) * (right ? 1 : -1), Y = y * 2 / Q - py, off = Math.abs(Math.hypot(X, Y) - R);
+      if (!onlyFoil) for (let y = Math.max(0, (top >> 1) - 1); y < Math.min(rh, (end >> 1) + 1); y++) for (let x = 0; x < rw; x++) {
+        const X = (x * 2 / Q - px) * (right ? 1 : -1), Y = y * 2 / Q - py, off = Math.abs(hypot(X, Y) - R);
         if (off > wide) continue;
         let a = Math.atan2(Y, X); if (a < 0) a += 6.283;
-        const v = 255 * much * smooth(wide, wide * 0.55, off) * smooth(a0, a0 + 0.12, a) * smooth(a1, a1 - 0.45, a) * (0.62 + 0.38 * wave((Math.hypot(X, Y) - R) * 0.9 + lanes + 0.2 * wave(a)));
+        const v = 255 * much * smooth(wide, wide * 0.55, off) * smooth(a0, a0 + 0.12, a) * smooth(a1, a1 - 0.45, a) * (0.62 + 0.38 * wave((hypot(X, Y) - R) * 0.9 + lanes + 0.2 * wave(a)));
         if (v > rubbed[y * rw + x]) rubbed[y * rw + x] = v;
       }
     }
-    for (let y = 0, n = 0; y < gh; y++) for (let x = 0; x < gw; x++, n += 4) {
-      const f = finger(x, y) * (0.45 + 0.75 * touched(x / gw, y / gh)), p = speck(x, y), rub = rubbed[(y >> 1) * rw + (x >> 1)] / 255;
-      grime[n] = 255 * Math.min(1, 1.2 * f * f * (1 - 0.7 * rub) + 0.1 * powder(x, y) + rub * (0.1 + 0.42 * smear2(x, y)));
+    if (!onlyFoil) for (let y = top, n = 0; y < end; y++) for (let x = 0, downA = bump(0.5, y / gh, 0.5, 0.8, 0.6, 0.15), downB = bump(0, y / gh, 0, 0.5, 0.3, 0.25); x < gw; x++, n += 4) {
+      const f = finger(x, y) * (0.45 + 0.75 * Math.min(1, acrossA[x] * downA + acrossB[x] * downB)), p = speck(x, y), rub = rubbed[(y >> 1) * rw + (x >> 1)] / 255;
+      grime[n] = 255 * Math.min(1, 1.2 * f * f * (1 - 0.7 * rub) + 0.1 * powder(x, y) + (rub && rub * (0.1 + 0.42 * smear2(x, y))));
       grime[n + 1] = 255 * wipe(x, y);
       if (p > 0.45) grime[n + 2] = 255 * Math.min(1, (p - 0.45) * 2.2) * smooth(0.2, 0.75, patch(x, y));
     }
     if (foiled) {
       // An old film: not quite straight, with crumbs and hairs caught under it, air around the big ones, gunk along the edge and a corner coming off.
       const under = lay(crumbs, some(11, 16), { mix: true }), hw = bw / 2 - some(1.2, 2.4), hh = bh / 2 - some(1.5, 4), sx = some(-0.9, 0.9), sy = some(-1.2, 1.2), skew = some(-0.012, 0.012), wob = luck() * 6, r = some(2, 5);
-      const cornerAt = Math.floor(luck() * 4), lift = [cornerAt & 1 ? 1 : -1, cornerAt & 2 ? 1 : -1], lifted = some(14, 34), torn = luck() < 0.45 ? some(5, 17) : 0, tear = [-lift[0], luck() < 0.5 ? lift[1] : -lift[1]], filth = 1, back = luck() < 0.45 ? some(9, 21) : 0; // how much of the corner is folded over
+      const byChance = Math.floor(luck() * 4), cornerAt = asked ?? byChance, lift = [cornerAt & 1 ? 1 : -1, cornerAt & 2 ? 1 : -1], usual = some(14, 34), lifted = long ?? usual, torn = luck() < 0.45 ? some(5, 17) : 0, tear = [-lift[0], luck() < 0.5 ? lift[1] : -lift[1]], filth = 1, back = luck() < 0.45 ? some(9, 21) : 0; // how much of the corner is folded over
       const creases = Array.from({ length: Math.floor(some(1, 4)) }, (_, i) => { const at = i === 0; return [at ? lift[0] * bw * some(0.15, 0.45) : some(-0.4, 0.4) * bw, at ? lift[1] * bh * some(0.25, 0.45) : some(-0.45, 0.45) * bh, Math.atan2(lift[1] * bh, lift[0] * bw) + 1.57 + some(-0.5, 0.5), some(5, 17), some(-0.025, 0.025)]; });
+      about = [cornerAt, lifted];
       // Air: round bubbles, each held open by a bit of dust in its middle, and tunnels that crept in from the edge.
       const pockets = new Uint8Array(gw * gh), specks = new Uint8Array(gw * gh);
       const blot = (cx, cy, r, much) => { // dust: a small uneven spot
         const a = luck() * 6.283, flat = some(0.45, 1), c = Math.cos(a), s = Math.sin(a), R = Math.ceil(r + 1), p = luck();
         for (let y = Math.max(0, Math.floor(cy) - R); y <= Math.min(gh - 1, cy + R); y++) for (let x = Math.max(0, Math.floor(cx) - R); x <= Math.min(gw - 1, cx + R); x++) {
-          const u = (x - cx) * c + (y - cy) * s, v = ((y - cy) * c - (x - cx) * s) / flat, on = clamp(r * (1 + 0.25 * wave(Math.atan2(v, u) / 2.094 + p)) - Math.hypot(u, v) + 0.5, 0, 1) * much;
+          const u = (x - cx) * c + (y - cy) * s, v = ((y - cy) * c - (x - cx) * s) / flat, on = clamp(r * (1 + 0.25 * wave(Math.atan2(v, u) / 2.094 + p)) - hypot(u, v) + 0.5, 0, 1) * much;
           if (on > specks[y * gw + x]) specks[y * gw + x] = on;
         }
       };
       const dome = (cx, cy, r, high) => {
         const a = luck() * 6.283, flat = some(0.72, 1), c = Math.cos(a), s = Math.sin(a), R = Math.ceil(r * 1.25), p = luck(), q = luck();
         for (let y = Math.max(0, Math.floor(cy) - R); y <= Math.min(gh - 1, cy + R); y++) for (let x = Math.max(0, Math.floor(cx) - R); x <= Math.min(gw - 1, cx + R); x++) {
-          const u = (x - cx) * c + (y - cy) * s, v = ((y - cy) * c - (x - cx) * s) / flat, turn = Math.atan2(v, u) / 6.283, d = Math.hypot(u, v) / (r * (1 + 0.09 * wave(turn * 2 + p) + 0.06 * wave(turn * 3 + q)));
+          const u = (x - cx) * c + (y - cy) * s, v = ((y - cy) * c - (x - cx) * s) / flat, turn = Math.atan2(v, u) / 6.283, d = hypot(u, v) / (r * (1 + 0.09 * wave(turn * 2 + p) + 0.06 * wave(turn * 3 + q)));
           if (d < 1) { const t = high * Math.sqrt(1 - d * d); if (t > pockets[y * gw + x]) pockets[y * gw + x] = t; }
         }
       };
@@ -103,7 +106,7 @@ function dirtyGlass(seed, bw, bh, foiled, holes, scans) {
         }
       }
       soften(pockets, 1);
-      for (let y = 0, n = 0, m = 0; y < gh; y++) for (let x = 0; x < gw; x++, n++, m += 4) {
+      for (let y = top, n = top * gw, m = 0; y < end; y++) for (let x = 0; x < gw; x++, n++, m += 4) {
         let dirt = 0, fold = 0;
         const X = x / Q - bw / 2 - sx, Y = y / Q - bh / 2 - sy, px = X + Y * skew, py = Y - X * skew;
         let d = cornered(px, py, hw, hh, r); // below 0 on the film
@@ -142,5 +145,5 @@ function dirtyGlass(seed, bw, bh, foiled, holes, scans) {
       }
     }
   }
-  return { grime, film, w: gw, h: gh };
+  return { grime, film, about, w: gw, h: gh, top };
 }

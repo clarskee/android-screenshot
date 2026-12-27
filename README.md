@@ -12,8 +12,8 @@ Turns any photo into a convincing "screenshotted on an Android" picture: status 
 - **Many photos at once.** They can all come from one phone, with the clock and battery moving on between them, or each from its own.
 - **Random clutter.** Messages, pop-ups, calls, volume panels, low battery warnings, keyboards, scribbles, watermarks. Every kind has its own chance slider.
 - **Inside apps.** Facebook, Messenger, WhatsApp, Instagram, Snapchat, Twitter, YouTube, Chrome, Google Images and JBZD.
-- **Edit by hand.** Phone, date, battery, message, profile picture (with cropping) and more.
-- **Photo of the screen.** As if somebody photographed it with another phone of that time: wavy lines, reflections, bad focus, a forgotten flash, cracks, a broken display, a yellowed case, or an old foil peeling off.
+- **Edit by hand.** Phone, date, battery, message, profile picture (with cropping) and more. Six tabs, a search, undo and redo, and every setting can be put back by itself.
+- **Photo of the screen.** As if somebody photographed it with another phone of that time, or with one of 21 you can choose: wavy lines, reflections, bad focus, a forgotten flash, cracks, a broken display, a yellowed case, buttons and ports on the sides, an old foil peeling off, or water, coffee or condensation on the glass. Liquids can be saved as presets and shared as JSON.
 - **Saved people.** Keep a friend's name and picture on your device and use them again.
 - **Worn pictures.** Compression as if the picture had been sent around for years.
 
