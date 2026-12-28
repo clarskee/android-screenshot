@@ -321,6 +321,24 @@ iPhone 13 and iPhone 15 Pro: Apple's [dimensional drawings](https://developer.ap
 
 **How bright a camera makes its pictures** was measured for eleven phones from their originals: the mean of each picture against its own shutter time and ISO. The Nokia 6300 writes neither down; its pictures all come out equally bright. The other phones share an estimated rule.
 
+**How long the shutter stays open** (`holds` in `cameras.js`) was read from the notes in original photos on Wikimedia Commons, ISO against shutter time, and taken over only where it came closer to photos of people left out than the rule from the highest and lowest values: iPhone 5s 318 photos by 120 people, Lumia 520 453 by 130, Galaxy S7 160 by 41, iPhone 7 206 by 62, Redmi Note 4 143 by 30, P20 lite 102 by 29, iPhone 11 191 by 52. None of those photos is part of the app.
+
+**Glass of the lenses** (`lens.js`). Lens designs for phones, copied from the tables in their patents (numbers only):
+
+- Three plastic lenses, Largan Precision, US 8,094,231 B2, embodiment 1, tables 1 and 2
+- Three plastic lenses, Largan Precision, US 8,094,231 B2, embodiment 2, tables 3 and 4
+- Four plastic lenses, Largan Precision, US 8,411,377 B2, embodiment 4, tables 4-1 and 4-2
+- Six plastic lenses, Apple, US 10,281,683 B2, lens system 110, tables 1 to 3
+- Six plastic lenses, Largan Precision, US 9,823,446 B2, embodiment 3, tables 5 and 6
+- Six plastic lenses, Largan Precision, US 9,823,446 B2, embodiment 8, tables 15 and 16
+- Six plastic lenses, Largan Precision, US 9,823,446 B2, embodiment 9, tables 17 and 18
+- Five plastic lenses, Apple, US 9,817,213 B2, embodiment 1, tables 1A and 1B
+- Six plastic lenses, Apple, US 10,310,222 B2, lens system 110, tables 1 to 3
+- Six plastic lenses, Apple, US 10,310,222 B2, lens system 310, tables 8 to 10
+- Seven plastic lenses, Genius, US 11,385,443 B2, first embodiment, figures 8 and 9
+
+No patent says which phone a lens went into. Which design stands in for which phone is assumed, by f-number, view and time, and each is made as big as the phone's own lens. One number of US 9,817,213 B2 is misprinted and estimated. How much light the coatings and the sensor throw back, and so how strong the reflections inside the lens are, is a guess.
+
 **Sony Ericsson K800i camera.** Its exposure and JPEG settings were read from about 1,700 untouched originals on Wikimedia Commons. Its noise, colour blotches, smoothing and sharpening were fitted to 24 of them and checked on 10 others. None of those photos is part of the app. Colours, tones and the flash are estimates.
 
 **Buttons, ports, SIM trays and antenna lines.** Their places and sizes were measured on photos and press pictures (measured only, not shown) from [GSMArena](https://www.gsmarena.com/), [Notebookcheck](https://www.notebookcheck.net/), [mobile-review](https://mobile-review.com/), [Samsung Mobile Press](https://www.samsungmobilepress.com/), [Google's help pages](https://support.google.com/pixelphone/answer/7157629) and, for the cases, [nowhereelse.fr](https://www.nowhereelse.fr/dimensions-coque-samsung-galaxy-s6-104680/) and [Coolsmartphone](https://www.coolsmartphone.com/). Only the sizes of the phones are published. What is guessed is named in [sides.js](sides.js): how deep holes go, some colours, and the openings of all cases but those of the Galaxy S6 and Nexus 5.

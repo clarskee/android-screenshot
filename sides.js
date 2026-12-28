@@ -407,5 +407,5 @@ const handless = text => changed1(text, [
   ["uniform sampler2D hand; uniform float handWide; uniform vec4 fist;", "uniform float handWide; const vec4 fist=vec4(0);"], // nor does its picture take up one of the sixteen
   ["return textureLod(hand,vec2(clamp(h.x,.002,.996)*.5,h.y),l);", "return vec4(0);"], ["return textureLod(hand,vec2(.5+.5*clamp(h.x,.002,.998),h.y),0.).rgb;", "return vec3(0);"],
 ]);
-// The tracer with only what this photo needs: DRY without a liquid, BARE without a case, FREE without a hand.
-const tracerFor = without => [["ROUND", wholeRoom], ["DRY", dryTracer], ["BARE", bareTracer], ["FREE", handless]].reduce((text, [word, change]) => without.includes(word) ? change(text) : text, without.includes("EDGE") ? sidesInTracer(TRACE) : TRACE);
+// The tracer with only what this photo needs: DRY without a liquid, BARE without a case, FREE without a hand; GLASS with a real lens (tracer.js).
+const tracerFor = without => [["ROUND", wholeRoom], ["DRY", dryTracer], ["BARE", bareTracer], ["FREE", handless], ["GLASS", glassTracer]].reduce((text, [word, change]) => without.includes(word) ? change(text) : text, without.includes("EDGE") ? sidesInTracer(TRACE) : TRACE);

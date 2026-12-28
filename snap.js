@@ -105,7 +105,7 @@ const dice = seed => { let state = seed >>> 0; return () => { state = state + 0x
 const between3 = (random, a, b) => a + random() * (b - a);
 
 const randomSnap = () => ({
-  seed: int(1, 2 ** 31), samsung: chance(0.4), flashRoll: Math.random(), angleRoll: Math.random(), surface: pick(Object.keys(chance(0.45) ? LYING_ON : HELD_IN).filter(id => !ONLY_PIECES.includes(id))), lightRoll: Math.random(), edges: true, metered: true, hands: true, pieces: true, optics: true, // with buttons and ports, and exposed by what the camera sees; a photo rolled before these existed stays as it was
+  seed: int(1, 2 ** 31), samsung: chance(0.4), flashRoll: Math.random(), angleRoll: Math.random(), surface: pick(Object.keys(chance(0.45) ? LYING_ON : HELD_IN).filter(id => !ONLY_PIECES.includes(id))), lightRoll: Math.random(), edges: true, metered: true, hands: true, pieces: true, optics: true, lenses: true, // with buttons and ports, and exposed by what the camera sees; a photo rolled before these existed stays as it was
 });
 // What the glass of a phone has been through. It is decided with the phone, so all its photos show the same cracks.
 const randomGlass = () => ({ roll: Math.random(), seed: int(1, 2 ** 31) });
@@ -222,7 +222,7 @@ function snapFor(roll, manual, time, owned) {
   const layer = manual.snapLayer || null, traced = manual.snapTrace === "yes" || Boolean(layer), optics = Boolean(roll.optics) && Boolean(camera || traced);
   if (optics) { set.waves = set.bands = 50; } // in the middle: what this camera really sees of this screen; the sliders make it weaker or stronger
   // the spill is only there with traced rays
-  return { ...chosen, beside, size: camera && sizeOf(CAMERA_PHONES[camera], manual.snapSize).id, aimed: { high: manual.snapSet?.high ?? null, side: manual.snapSet?.side ?? null }, focus: manual.snapFocus || null, mode: camera && manual.snapMode || null, metered: Boolean(roll.metered), shakeSet: manual.snapSet?.shake != null, liquid: traced ? null : liquid, layer, traced, hand: held && (!traced || edges) && (manual.snapHand ? manual.snapHand === "yes" : drawn("place").gripped), whose: roll.hands && camera ? (owned.seed >>> 3) % HANDS.length : 0, left: manual.snapSide ? manual.snapSide === "left" : owned.seed % 10 < 3, cover: wears, camera, seed, seeds, samsung: roll.samsung, year, surface, laid: !held && PIECES[surface] && (Boolean(roll.pieces) && (camera || traced) || ONLY_PIECES.includes(surface)) ? `${surface}-${1 + Math.floor(dice(seeds.place ^ 0x1f83d9ab)() * PIECES[surface])}` : held && VIEWS[surface] && (Boolean(roll.pieces) && (camera || traced) || ONLY_PIECES.includes(surface)) ? viewIn(surface, light, seeds.place) : surface, natural: Boolean(roll.pieces) && Boolean(camera || traced), optics, held, light, kind, flash: manual.snapFlash ? manual.snapFlash === "yes" : flashRoll < 0.04 + bad * 0.16, glass: manual.snapBreak || owned.seed, set: { ...set, ...manual.snapSet } };
+  return { ...chosen, beside, size: camera && sizeOf(CAMERA_PHONES[camera], manual.snapSize).id, aimed: { high: manual.snapSet?.high ?? null, side: manual.snapSet?.side ?? null }, focus: manual.snapFocus || null, mode: camera && manual.snapMode || null, metered: Boolean(roll.metered), lenses: Boolean(roll.lenses), shakeSet: manual.snapSet?.shake != null, liquid: traced ? null : liquid, layer, traced, hand: held && (!traced || edges) && (manual.snapHand ? manual.snapHand === "yes" : drawn("place").gripped), whose: roll.hands && camera ? (owned.seed >>> 3) % HANDS.length : 0, left: manual.snapSide ? manual.snapSide === "left" : owned.seed % 10 < 3, cover: wears, camera, seed, seeds, samsung: roll.samsung, year, surface, laid: !held && PIECES[surface] && (Boolean(roll.pieces) && (camera || traced) || ONLY_PIECES.includes(surface)) ? `${surface}-${1 + Math.floor(dice(seeds.place ^ 0x1f83d9ab)() * PIECES[surface])}` : held && VIEWS[surface] && (Boolean(roll.pieces) && (camera || traced) || ONLY_PIECES.includes(surface)) ? viewIn(surface, light, seeds.place) : surface, natural: Boolean(roll.pieces) && Boolean(camera || traced), optics, held, light, kind, flash: manual.snapFlash ? manual.snapFlash === "yes" : flashRoll < 0.04 + bad * 0.16, glass: manual.snapBreak || owned.seed, set: { ...set, ...manual.snapSet } };
 }
 
 // ---------- the graphics chip ----------
@@ -895,7 +895,7 @@ const ownWay = text => text.replace("#define PACK", "#define OWN\n#define PACK")
 // With the buttons and ports of the phone's sides: again programs of their own.
 const edgeProgram = id => ({ SENSOR_EDGE: () => sidesInSensor(SENSOR), SENSOR_OWN_EDGE: () => ownWay(sidesInSensor(SENSOR)), }[id] || (() => tracerFor(id.split("_"))))();
 function buildProgram(id) {
-  const { gl, programs } = chip, text = { LIQUID: HEAD + LIQUID, LIQUID_READY: HEAD + LIQUID_READY, SENSOR, HALVE, DEVELOP, SMALL, SPREAD, TONE, CLEAN, CALM, SHARPEN, BLOOM, SHRINK, TRACE, NOISY, SOFTEN, EXPOSE, EXPOSE_GHOST: id === "EXPOSE_GHOST" && withGhost(EXPOSE), CLEAN_OWN, SHARPEN_OWN, SENSOR_OWN: ownWay(SENSOR), TONE_OWN: ownWay(TONE), ...LAYER_PROGRAMS }[id] || edgeProgram(id), p = gl.createProgram();
+  const { gl, programs } = chip, text = { LIQUID: HEAD + LIQUID, LIQUID_READY: HEAD + LIQUID_READY, SENSOR, HALVE, DEVELOP, SMALL, SPREAD, TONE, CLEAN, CALM, SHARPEN, BLOOM, SHRINK, TRACE, NOISY, SOFTEN, EXPOSE, EXPOSE_GHOST: id === "EXPOSE_GHOST" && withGhost(EXPOSE), EXPOSE_GLASS: id === "EXPOSE_GLASS" && withStray(withGhost(EXPOSE)), CLEAN_OWN, SHARPEN_OWN, SENSOR_OWN: ownWay(SENSOR), TONE_OWN: ownWay(TONE), ...LAYER_PROGRAMS }[id] || edgeProgram(id), p = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, LAYER_PROGRAMS[`${id}_VS`] || VERTEX], [gl.FRAGMENT_SHADER, text]]) { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s); }
   gl.linkProgram(p);
   return programs[id] = { id, p, at: {}, checked: false, lines: text.split("\n").length };
@@ -1107,11 +1107,20 @@ function spreadOut({ near, nw, nh }) {
 // How a phone sets itself: the shutter as long as it usually goes, then more ISO, then the longest it dares. What is still missing stays dark.
 // A white screen shines with about 250 cd/m²; at ISO S a picture is white at 78 / S lux seconds (ISO 12232).
 // Most of them know only these ISO numbers; `anyIso` marks those that use every one in between.
+// How long real phones kept the shutter open for how much light (`holds` in cameras.js: ISO times seconds, seconds). In between evenly in doublings; in more light only the time gets shorter, in less it stays.
+function heldOpen(steps, light) {
+  const first = steps[0], last = steps[steps.length - 1];
+  if (light <= first[0]) return first[1] * light / first[0];
+  if (light >= last[0]) return last[1];
+  const i = steps.findIndex(([n]) => n >= light), [a, p] = steps[i - 1], [b, q] = steps[i];
+  return p * (q / p) ** (Math.log(light / a) / Math.log(b / a));
+}
 const ISO_STEPS = [10, 12, 16, 20, 25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200];
-function exposure({ f, white = 250, iso: [least, most], shutter: [usual, longest], waits, flashIso, catches, frames = 1, anyIso }, gain, burst) {
+function exposure({ f, white = 250, iso: [least, most], shutter: [usual, longest], waits, flashIso, catches, frames = 1, anyIso, holds }, gain, burst) {
   const need = 120 * f * f * gain / white;
   let time = Math.min(need / least, usual), iso = need / time;
   if (burst && flashIso) { iso = flashIso; time = need / iso; } // some always flash at the same ISO
+  else if (holds) { time = heldOpen(holds, need); iso = need / time; if (iso < least) { iso = least; time = need / iso; } } // as its own photos say
   else if (iso > waits) { time = Math.min(longest, need / waits); iso = need / time; } // some first take longer, then go on with the ISO
   if (iso > most) { iso = most; time = Math.min(longest, need / iso); }
   else if (!anyIso && !(burst && flashIso)) {
@@ -1232,7 +1241,7 @@ async function takePhoto(canvas, snap, phone, turn) {
   if (!snap.laid?.startsWith(snap.surface)) snap = { ...snap, laid: snap.surface };
   const { seeds, set, flash, held, year } = snap, { fine } = snap, seenRoom = held && snap.room == null && /-v\d+$/.test(snap.laid) ? AROUND.flatMap(([name], i) => name === VIEWS[snap.surface][snap.laid.split("-v")[1] - 1][0] ? [i] : []) : null, roomNow = (seenRoom ? seenRoom[seeds.light % seenRoom.length] : snap.room ?? seeds.light) % ROOMS.length, pictured = ROOMS[roomNow], paintNow = snap.paint ?? snap.glass & 1, plain = FRONTS[phone], front = snap.edges && !plainOnly && hasSides(phone) ? { ...plain, size: widestOf(phone) } : plain, [bw, bh, round] = front.size, corner = front.corner || 0, holes = front.holes.map(([x, y, ...rest]) => [x, y - plain.size[1] / 2, ...rest]), [panel, ppi, drawn = panel] = PANELS[phone], [thick, glassy, below, blackX, blackY, side, paleSide = side] = DEPTHS[phone];
   const allRound = snap.metered && (snap.camera || snap.traced) ? AROUND[roomNow] : null; // new photos stand in a whole room
-  const tracing = snap.traced && ["NOISY", "SOFTEN", "EXPOSE", ...(allRound ? ["EXPOSE_GHOST"] : []), tracerName({ edges: Boolean(snap.edges) && !plainOnly && hasSides(phone), around: allRound, dry: !snap.layer, cased: snap.cover !== "none", hand: snap.hand })], firstTrace = tracing && tracing.some(id => !chip?.programs[id]?.checked);
+  const tracing = snap.traced && ["NOISY", "SOFTEN", "EXPOSE", ...(snap.lenses && LENS_OF[snap.camera] ? ["EXPOSE_GLASS"] : allRound ? ["EXPOSE_GHOST"] : []), tracerName({ edges: Boolean(snap.edges) && !plainOnly && hasSides(phone), around: allRound, dry: !snap.layer, cased: snap.cover !== "none", hand: snap.hand, glass: snap.lenses && LENS_OF[snap.camera] })], firstTrace = tracing && tracing.some(id => !chip?.programs[id]?.checked);
   if (firstTrace) news({ begin: ["pictures", ...(snap.layer ? ["spill"] : []), "compile", ...(snap.quick ? [] : ["trace"])] });
   const [grime, broken, scratched, , roomImage] = await Promise.all([
     dirtAndFoil(seeds, set.film > 0, [bw, bh], holes, snap.corner != null || fine.lift != null ? `${snap.corner ?? ""},${fine.lift ?? ""}` : ""), set.cracks > 0 && cracksFor(snap, bw, bh), glassPart("scratches", [seeds.dirt ^ 77, bw, bh]), loadPart(`surfaces/${snap.laid}.js`).catch(async error => {
@@ -1388,7 +1397,8 @@ async function takePhoto(canvas, snap, phone, turn) {
     if (own) gain = Math.min(gain, Math.max(range >= 4 ? 0.95 : range >= 2.5 ? 1.15 : range >= 2 ? 1.4 : 9, 0.42) * 2 ** (set.expose / 40));
     if (traced && burst && !metered) gain = Math.min(gain, 0.9 / (burst * 0.8 + ambient) * 2 ** (set.expose / 40)); // metered on what the flash lights, as phones do
     if (mode === "night") gain *= 2.5; // it stays open longer for the dark, and the screen gets too bright; how much longer is a guess
-    film = own && exposure(mode === "night" ? { ...own, white: 250 * shines, frames: own.night } : mode === "hdr" ? { ...own, white: 250 * shines, frames: Math.max(3, own.frames || 1) } : { ...own, white: 250 * shines, frames: 1 }, gain, burst);
+    const shot1 = { ...own, holds: snap.lenses && own?.holds };
+    film = own && exposure(mode === "night" ? { ...shot1, white: 250 * shines, frames: own.night } : mode === "hdr" ? { ...shot1, white: 250 * shines, frames: Math.max(3, own.frames || 1) } : { ...shot1, white: 250 * shines, frames: 1 }, gain, burst);
     if (film) gain *= film.reached;
   };
   expose(scene);
@@ -1505,10 +1515,13 @@ async function takePhoto(canvas, snap, phone, turn) {
     const box = layerFlat.surface.solid, turned3 = ([x, y, z]) => [y, x, z], intoTrace = ([x, y, z]) => [(box[0] + box[2]) / 2 + y + front.off[1], (box[1] + box[3]) / 2 + x + front.off[0], box[4] + z], right = [cr * cy - sr * sy * sl, -sr * cl, cr * sy + sr * cy * sl], downwards = [sr * cy + cr * sy * sl, cr * cl, sr * sy - cr * cy * sl], eye3 = intoTrace(eyeAt);
     // How far off it is sharp follows from how unsharp the phone is and how wide this lens opens.
     const focusOnPhone = D * mm * middle / (hg * w * focusX + hi * h * focusY + 1), sharpAt = 1 / Math.max(1e-5, 1 / focusOnPhone - behindFocus * missed / (reach * D * mm)), farthest = 1 / (0.25 + (h / w) ** 2 / 4);
+    const few = n => +n.toPrecision(snap.quick ? 2 : 5), glass = snap.lenses && own ? lensFor(snap.camera, own, { half: Math.hypot(w, h) / 2, zoom: Math.max(zoom, lens35), own35: lens35, away: few(sharpAt) }) : null;
+    // The flash in the mirror of the glass is the one lamp bright enough. From how bright it makes what it lights: twice as far away, 4.5 % of it, summed over all the dots it covers.
+    const stray = () => glass && !snap.quick && burst && lit?.spot[3] > 0 ? strayLight({ ...glass, pitch: glass.pitch / dense }, dotsOf.w, dotsOf.h, { x: (lit.spot[0] - w / 2) * dense, y: (lit.spot[1] - h / 2) * dense, light: [0.9, 1, 1.12].map(n => n * 0.045 * Math.PI / 4 * burst * lit.spot[3] * (zoom * dense) ** 2) }, COATED(own.from), { pause: () => new Promise(done => setTimeout(done)) }).catch(() => null) : null;
     const used = Object.fromEntries(["screen", "glow", "front", "surface", "sharper", "room", "cracks", "pieces", "scratches"].map(name => [name, tex[name]])), { name: _, uWet: _2, ...layerMaps } = placeLayer(layerHere, snap.layer || {}), soaks = layerHere.surface.wet ? 1 : 0;
     used.stuck = stuckTogether(`${grime.name} ${grime.foilName || ""} ${soaks ? layerHere.name : ""}`, grime.made, grime.made.film, layerHere.surface);
     const going = part => { if (!snap.quick) news({ step: "trace", part, text: `${Math.round(part * 100)}%${part < 0.5 ? ", everywhere once" : ", again where it is still grainy"}`, detail: [`${dotsOf.w} × ${dotsOf.h} dots`] }); };
-    const maps = { ...used, ...layerMaps, ...(edges && { strips: tex.strips, hand: tex.hand }) }, traceValues = () => ({ soaked: soaks, handWide: holds.wide, ...onTable,
+    const maps = { ...used, ...layerMaps, ...(edges && { strips: tex.strips, hand: tex.hand }) }, traceValues = () => ({ ...(glass && { glass: glass.packed ||= packLens(glass), glassNow: [glass.surfaces.length, glass.sensor, glass.end, glass.pupil], glassMost: glass.most }), soaked: soaks, handWide: holds.wide, ...onTable,
       ...(edges && { knobs: knobsOf(strips, front.size, rim, high3, outCurve), outCurve, finish: seenBy.finish, curveDeep: high3, uDry: snap.layer ? 0 : 1, fist: seenBy.fist, uBow: rim || snap.layer ? 0 : bowOf(phone, face.canvas, face.at) }),
       ...layerValues(layerHere, snap.layer), uPhone: [round + rim, 0, 0, 0], more: rim, worn: set.worn / 100, fabric: FABRICS.includes(snap.surface) ? 1 : 0, wrapped: seenBy.wrapped, coat, uGround: held ? 0 : 1, uHeld: held ? 1 : 0, uSeed: seeds.camera % 65536,
       size: [w, h], H0: seenBy.H0, H1: seenBy.H1, H2: seenBy.H2, eye: eye3, camR: turned3(right), camU: turned3(downwards.map(n => -n)), camF: turned3([sy * cl, -sl, -cy * cl]), lensNow: [wide2 / 2, sharpAt], poorly: 0.12 * unit + poor, cornerly: (leaves.corner ?? 0.12) * unit, farthest, apart: own ? seenBy.apart : [0, -0.0011 / farthest, 0, 0.0011 / farthest], shake: [sx, sy2], foc: zoom, per, bend, dense, mm: [mm, 0],
@@ -1520,7 +1533,7 @@ async function takePhoto(canvas, snap, phone, turn) {
       gain, noisy: [read, shot], flaws: seenBy.flaws, seed: seenBy.seed, upright: own ? 1 : 0, faults: own ? seenBy.faults : [farthest, 0.32, 0], tinted: own ? seenBy.tinted : [0, 0, 0], shading: own ? seenBy.shading : [1, 1, 1],
     });
     if (finder) { await traceSensor(finder, maps, { ...traceValues(), ...inFinder }, 6, { quick: true }); lookThrough(); }
-    ({ hurried } = await traceSensor(dotsOf, maps, traceValues(), snap.quick ? touch ? RAYS.dragPhone : RAYS.drag : (whole ? 2 : 1) * (touch ? RAYS.phone : RAYS.photo), { quick: Boolean(snap.quick), patient: Boolean(snap.patient), going }));
+    ({ hurried } = await traceSensor(dotsOf, maps, { ...traceValues(), stray: stray() }, snap.quick ? touch ? RAYS.dragPhone : RAYS.drag : (whole ? 2 : 1) * (touch ? RAYS.phone : RAYS.photo), { quick: Boolean(snap.quick), patient: Boolean(snap.patient), going }));
     if (!whole) run("DEVELOP", a, { from: dotsOf.t }, { white, full, dense, offset: [0, 0] });
   } else if (whole) await inStrips(edges ? "SENSOR_OWN_EDGE" : "SENSOR_OWN", dotsOf, tex, seenBy);
   else {
@@ -1531,7 +1544,7 @@ async function takePhoto(canvas, snap, phone, turn) {
   run("SPREAD", s2, { from: s1.t }, { way: [1, 0], wide: 1.2 }); run("SPREAD", s3, { from: s2.t }, { way: [0, 1], wide: 1.2 });
   run("SPREAD", s2, { from: s1.t }, { way: [1, 0], wide: 6.1 }); run("SPREAD", s4, { from: s2.t }, { way: [0, 1], wide: 6.1 });
   const steps = film ? Math.log2(film.iso / own.iso[0]) : 0, kept0 = camera.flattens?.[3] ? clamp(camera.flattens[2] - camera.flattens[3] * steps, 0.05, 1) : camera.flattens?.[2] ?? 0.18; // how much stays unsmoothed, less with every doubling of the ISO
-  const bloom = [0.018 + 0.03 * bad, 0.022 + 0.05 * bad], limit = [clamp(Math.sqrt(read + shot * 0.12) * 0.95 * camera.smear, 0.008, camera.flattens?.[0] ?? 0.117), camera.flattens?.[1] ?? (gain > 2 ? 6 : 3.4), 1 - kept0, kept0];
+  const bloom = [0.018 + 0.03 * bad, 0.022 + 0.05 * bad], limit = [clamp(Math.sqrt(read + shot * 0.12) * 0.95 * camera.smear, 0.008, camera.flattens?.[0] ?? 0.117), Math.max(0.001, camera.flattens?.[1] ?? (gain > 2 ? 6 : 3.4)) /* 0 divided by 0 made the Nokia's photos green on some graphics chips */, 1 - kept0, kept0];
   const sharpen = { much: [camera.sharp * (camera.softens && film ? (film.iso / own.iso[0]) ** -camera.softens : 1), camera.color], halo: camera.halo || [0.147, 0.147], ...(camera.grain && film && { grain: [camera.grain[0] / 255 * 2 ** (camera.grain[1] * Math.max(0, steps)), 0, 0, seeds.camera % 65521] }) };
   const lift = mode ? LIFTS[mode] : 1;
   const knit = camera.knit ? camera.knit[0] + camera.knit[1] * Math.max(0, steps) : 0;

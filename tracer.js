@@ -517,15 +517,50 @@ float scattered(vec2 at) {
 out`],
   ["lifted = 1. +", "lifted = 1.; { vec2 there = size - at; float r = length(there - spot.xy) / size.x, more = burst > 0. ? burst * spot.w * (exp(-pow(r / .0065, 4.)) + .12 * exp(-r / .012)) : 0.; if (uHeld > .5) { ivec2 q = clamp(ivec2(there * dense), ivec2(1), textureSize(all, 0) - 2); q ^= (q ^ p) & 1; vec3 k = texelFetch(all, q, 0).rgb; more += .008 * max(0., k.x / k.b - 5.); } light += (ghost[c] * more + (burst > 0. ? scattered(at) : 0.)) * gain; } lifted = 1. +"],
 ]);
+// The camera's lens as glass (lens.js): every ray goes from its dot through all the surfaces and out into the scene. The thin lens only says where the middle of it looks.
+const glassTracer = text => changed1(text, [
+  ["float hueLens(int c,float r2){", `layout(std140) uniform Glass { vec4 surf[${LENS_MOST * 4}]; vec4 spots[${LENS_LINES * 3}]; vec4 blurs[${LENS_LINES * 3}]; }; uniform vec4 glassNow; uniform float glassMost; // how many surfaces; the sensor, the last surface and the pupil, mm; how far to the side the table goes
+bool throughGlass(int c,inout vec3 p,inout vec3 d){
+  for(int i=int(glassNow.x)-1;i>=0;i--){ vec4 g=surf[i*4],a0=surf[i*4+1],a1=surf[i*4+2],a2=surf[i*4+3]; float turn=a2[c+1],slope=0.;
+    if(turn==0.||(g.x==0.&&a0.x==0.)) p+=d*((g.z-p.z)/d.z);
+    else { float over=dot(p.xy,p.xy)-g.w*g.w,side=dot(d.xy,d.xy),inward=dot(p.xy,d.xy);
+      if(over>0.){ float q=inward*inward-side*over; if(inward>=0.||q<0.) return false; p+=d*((-inward-sqrt(q))/side); }
+      bool met=false;
+      for(int j=0;j<24;j++){ float r2=dot(p.xy,p.xy),q=1.-(1.+g.y)*g.x*g.x*r2; if(q<=1e-5) return false;
+        float root=sqrt(q),deep=g.x*r2/(1.+root),power=r2; slope=g.x/(2.*root);
+        for(int m=0;m<9;m++){ float k=m<4?a0[m]:m<8?a1[m-4]:a2.x; slope+=float(m+2)*k*power; power*=r2; deep+=k*power; }
+        float miss=g.z+deep-p.z; if(abs(miss)<3e-6||(j==23&&abs(miss)<1e-4)){ met=true; break; }
+        float along=d.z-2.*slope*dot(p.xy,d.xy); if(abs(along)<1e-4) return false; p+=d*clamp(miss/along,-.3,.3); }
+      if(!met) return false; }
+    if(dot(p.xy,p.xy)>g.w*g.w) return false; if(turn==0.) continue;
+    vec3 n=normalize(vec3(2.*slope*p.xy,-1.)); float k0=dot(n,d),k=1.-turn*turn*(1.-k0*k0); if(k0<=0.||k<=0.) return false; d=d*turn+n*(sqrt(k)-turn*k0); }
+  return true; }
+vec4 inTable(int c,float far,out float blur){ float f=clamp(far/glassMost,0.,1.)*${LENS_LINES - 1}.; int i=min(int(f),${LENS_LINES - 2}),n=c*${LENS_LINES}+i; f-=float(i); blur=mix(blurs[n].x,blurs[n+1].x,f); return mix(spots[n],spots[n+1],f); }
+float hueLens(int c,float r2){`],
+  ["poor2=poorly+cornerly*dot(e0,e0);", "poor2=poorly+cornerly*dot(e0,e0); { float own; inTable(c,length(e0)*size.x/foc,own); poor2=sqrt(max(0.,poor2*poor2-own*own)); }"], // what the glass blurs by itself isn't added twice
+  ["  vec3 way=normalize(aimAt-l),o0=eye+l;", `  vec3 way=normalize(aimAt-l),o0=eye+l;
+  { vec2 T=c0*lens*size.x/foc; float slant=length(T),far=min(slant,glassMost),own; vec2 u=slant>1e-6?T/slant:vec2(1,0); vec4 g=inTable(c,far,own); // the picture stands on its head: a dot that looks right lies on the left
+    for(int j=0;j<16;j++){ vec3 p5=vec3(0,g.x,glassNow.y),d5=normalize(vec3(g.w*(2.*rnd()-1.),g.y+g.z*(2.*rnd()-1.)-g.x,glassNow.z-glassNow.y)); if(!throughGlass(c,p5,d5)) continue;
+      p5+=d5*((glassNow.w-p5.z)/d5.z); vec2 b5=d5.xy/-d5.z,o5=vec2(-u.y*p5.x-u.x*p5.y,u.x*p5.x-u.y*p5.y),e5=vec2(-u.y*b5.x-u.x*b5.y,u.x*b5.x-u.y*b5.y)+u*(slant-far)-T;
+      o0=eye+o5.x*camR-o5.y*camU; way=normalize(to/dot(to,camF)+e5.x*camR-e5.y*camU); break; } }`],
+]);
+// Instead of one guessed spot: what the mirrored flash leaves after bouncing inside that glass (strayLight in lens.js).
+const withStray = text => changed1(text, [
+  ["uniform vec3 ghost;", "uniform vec3 ghost; uniform sampler2D stray; uniform vec2 strayWide;"],
+  ["more = burst > 0. ? burst * spot.w * (exp(-pow(r / .0065, 4.)) + .12 * exp(-r / .012)) : 0.;", "more = 0.;"],
+  ["light += (ghost[c] * more +", "light += (textureLod(stray, gl_FragCoord.xy / strayWide, 0.)[c] + ghost[c] * more +"],
+]);
 // Adds up `many` rays for every dot, in strips so that no single piece of work takes long; then smooths and exposes them into `raw`.
-const tracerName = ({ edges, around, dry, cased, hand }) => edges ? `TRACE_EDGE${around ? "_ROUND" : ""}${dry ? "_DRY" : ""}${cased ? "" : "_BARE"}${hand ? "" : "_FREE"}` : around ? "TRACE_ROUND" : "TRACE";
+const tracerName = ({ glass, ...rest }) => tracerBare(rest) + (glass ? "_GLASS" : ""), tracerBare = ({ edges, around, dry, cased, hand }) => edges ? `TRACE_EDGE${around ? "_ROUND" : ""}${dry ? "_DRY" : ""}${cased ? "" : "_BARE"}${hand ? "" : "_FREE"}` : around ? "TRACE_ROUND" : "TRACE";
 // Rays for every dot to begin with; and how many times more than usual the noisiest places may get.
 const FIRST = 4, MOST = 4, SHINE = 2, trace = { rays: 0 };
-async function traceSensor(raw, tex, values, many, { quick = false, patient = false, going = () => {} } = {}) { // patient: a photo to be saved, nothing may cut it short
+async function traceSensor(raw, tex, { glass, stray, ...values }, many, { quick = false, patient = false, going = () => {} } = {}) { // patient: a photo to be saved, nothing may cut it short
   const { gl } = chip, { w, h } = raw, full = Boolean(chip.wide ??= gl.getExtension("EXT_color_buffer_float") ? 1 : gl.getExtension("EXT_color_buffer_half_float") ? 0.5 : 0);
   if (!full) throw new Error("This graphics chip can't add up light, so it can't trace this photo.");
   const all = target("all", w, h, "RGBA16F"), loose = target("loose", w, h, "RGBA16F"), strip = quick ? h : Math.max(64, Math.ceil(1.5e6 / w)), both = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1], usual = chip.frame, frame = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame); [all, loose].forEach((to, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, both[i], gl.TEXTURE_2D, to.t, 0)); gl.drawBuffers(both); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const glassAt = glass && gl.createBuffer(); // its numbers
+  if (glass) { gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, glassAt); gl.bufferData(gl.UNIFORM_BUFFER, glass, gl.STATIC_DRAW); }
   let stopped = false, done = 0;
   // Two pieces of work wait in line, so that the chip never stands still while the page finds out that it is done.
   const line = [], keepUp = async (most = 2) => {
@@ -536,7 +571,7 @@ async function traceSensor(raw, tex, values, many, { quick = false, patient = fa
   try {
     const ray = (i, x, y, wide, high) => {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, wide, high); chip.frame = frame;
-      try { run(tracerName({ edges: values.knobs, around: values.around?.[3], dry: values.uDry, cased: values.more, hand: values.fist?.[3] }), all, tex, { ...values, uFrameF: i }); } finally { chip.frame = usual; gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); }
+      try { run(tracerName({ edges: values.knobs, around: values.around?.[3], dry: values.uDry, cased: values.more, hand: values.fist?.[3], glass }), all, tex, { ...values, uFrameF: i }); } finally { chip.frame = usual; gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); }
     };
     // First a few rays everywhere; then more, only where the light is still noisy: in the layer, mostly.
     const first = quick ? many : Math.min(many, FIRST), last = many * MOST;
@@ -563,15 +598,23 @@ async function traceSensor(raw, tex, values, many, { quick = false, patient = fa
       }
       await keepUp(0); going(1);
     }
-  } finally { chip.frame = usual; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(frame); }
+  } finally { chip.frame = usual; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(frame); if (glass) gl.deleteBuffer(glassAt); }
+  const astray = !quick && !stopped && stray && await stray, strayMap = glass && gl.createTexture();
+  if (glass) { // the light is the same for every dot of a block, so four numbers of half precision each are enough
+    const { light = new Float32Array(3), w: sw = 1, h: sh = 1 } = astray || {}, four = new Float32Array(sw * sh * 4); for (let i = 0; i < sw * sh; i++) four.set(light.subarray(i * 3, i * 3 + 3), i * 4);
+    gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, strayMap); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, sw, sh, 0, gl.RGBA, gl.FLOAT, four);
+    for (const [what, how] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, what, how);
+    values.strayWide = [sw * 8, sh * 8];
+  }
   // Smoothing and exposing go in strips that overlap by as far as the smoothing reaches, so that this needs little memory.
   const reach = 64, part = Math.min(h, 1024), tall = Math.min(h, part + 2 * reach);
   for (let y = 0; y < h; y += part) {
     const shift = Math.max(0, y - reach); let from = target("soft1", w, tall, "RGBA16F");
     for (const [i, stride] of [1, 2, 4, 8, 16].entries()) { const to = target(`soft${i & 1}`, w, tall, "RGBA16F"); run("SOFTEN", to, { from: i ? from.t : target("soft1", w, tall, "RGBA16F").t, all: all.t, loose: loose.t }, { stride, shift }); from = to; }
     gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, w, part);
-    try { run(values.around?.[3] && (values.ghost?.[1] || values.burst > 0) ? "EXPOSE_GHOST" : "EXPOSE", raw, { all: all.t, softened: from.t }, { ...values, shift }); } finally { gl.disable(gl.SCISSOR_TEST); }
+    try { run(glass ? "EXPOSE_GLASS" : values.around?.[3] && (values.ghost?.[1] || values.burst > 0) ? "EXPOSE_GHOST" : "EXPOSE", raw, { all: all.t, softened: from.t, ...(glass && { stray: strayMap }) }, { ...values, shift }); } finally { gl.disable(gl.SCISSOR_TEST); }
     if (!quick) await chipDone();
   }
+  if (glass) gl.deleteTexture(strayMap);
   return { hurried: stopped };
 }
