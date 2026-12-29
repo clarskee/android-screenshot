@@ -1820,7 +1820,7 @@ async function make(shot) {
     const blob = await inTurn(`drawing ${PHONES[view.phone].name} (${view.frame?.id || (view.facebook ? "facebook" : "gallery")}, ${allShots().length} in all)`, async () => {
       await loadPictures(view);
       const canvas = drawView(await photoFor(shot, view), view);
-      const small = view.snapped && CAMERA_PHONES[view.snapped.camera]?.pixels < 2000; // so few dots that the real photo is made right away
+      const small = view.snapped && !view.snapped.byChance && CAMERA_PHONES[view.snapped.camera]?.pixels < 2000; // so few dots that the real photo is made right away
       if (view.snapped) shot.seen = await photograph(canvas, small ? { ...view.snapped, whole: 1 } : view.snapped, view.phone);
       if (shot.seen?.hurried) { canvas.width = canvas.height = 0; return "again"; } // somebody dragged something meanwhile
       const file = await toFile(small ? shot.seen.pixels : canvas, view, small && shot.seen);
@@ -1939,7 +1939,7 @@ function original(shot) {
 }
 async function finish(shot) {
   await ensure(shot);
-  const { view, made } = shot, own = CAMERA_PHONES[view.snapped?.camera];
+  const { view, made } = shot, own = !view.snapped?.byChance && CAMERA_PHONES[view.snapped?.camera]; // an automatic one stays as large as it always was
   if (!shot.blob || !own || own.pixels < 2000) return shot.blob;
   if (shot.full?.made === made) return shot.full.blob;
   const { w, h } = sizeOf(own, view.snapped.size), most = openChip()?.gl.getParameter(chip.gl.MAX_TEXTURE_SIZE) || 0;
@@ -1974,7 +1974,7 @@ async function sent(blob) {
 }
 // Photos taken with a chosen camera can be large, so there is a choice. Gives "original", "sent" or null.
 function askSize(shots) {
-  const large = shots.filter(({ view }) => CAMERA_PHONES[view?.snapped?.camera]);
+  const large = shots.filter(({ view }) => !view?.snapped?.byChance && CAMERA_PHONES[view?.snapped?.camera]);
   if (!large.length) return Promise.resolve("original");
   const sizes = new Set(large.map(({ view: { snapped: s } }) => { const { w, h } = sizeOf(CAMERA_PHONES[s.camera], s.size); return `${h} × ${w}`; }));
   $("originalNote").textContent = sizes.size === 1 ? `${[...sizes][0]}, as that camera saves it` : "Each as its camera saves it";
@@ -2550,7 +2550,7 @@ function showEdit() {
   $("editCrop").value = view.crop ? "yes" : "no";
   $("editSnapped").value = view.snapped ? "yes" : "no";
   for (const id of ["editCamera", "editSurface", "editLight", "editGlass", "editCase", "editFlash", "editEdges", "editTrace", "liquidPreset", "layerPreset", ...Object.keys(KNOBS).map(id => `knob-${id}`)]) allow(id, Boolean(view.snapped), "For a photo of the screen");
-  showCameras(view, manual.snapCamera);
+  showCameras(view, manual.snapCamera, view.snapped);
   showSizes(view.snapped);
   showModes(view.snapped);
   allow("editFlash", Boolean(view.snapped) && CAMERA_PHONES[view.snapped.camera]?.flash !== 0, view.snapped ? "This camera has none" : "For a photo of the screen");
@@ -2864,7 +2864,7 @@ function showPicks(view, s) {
   only(["knob-flashX", "knob-flashY"], s.flash, "Needs the flash");
   only(["knob-roomX", "knob-roomY", "editRoom"], set.mirror > 0, "Needs reflections");
   only(["knob-bandAt"], set.bands > 0, "Needs dark bands");
-  only(["knob-glow"], s.optics, "For new photos with a chosen camera or Ray traced");
+  only(["knob-glow"], s.optics, "For newly made photos");
   only(["knob-shakeWay"], set.shake > 0, "Needs a shaken photo");
   only(["knob-dirtX", "knob-dirtY"], set.prints > 0 || set.crumbs > 0, "Needs dirt");
   only(["knob-scratchX", "knob-scratchY"], set.scratches > 0, "Needs scratches");
@@ -3188,21 +3188,21 @@ for (const end of ["pointerup", "pointercancel", "blur"]) addEventListener(end, 
 $("knobsReset").onclick = () => { typing = null; setManual("snapSet", {}); };
 $("editSurface").onchange = e => setManual("snapSurface", e.target.value);
 // A camera newer than the photo is only there for who wants it.
-function showCameras({ time }, chosen) {
+function showCameras({ time }, chosen, snapped) {
   const { out, later } = camerasBy(time), group = (label, list, year) => { const node = element("optgroup", "", ...list.map(([id, { name, from }]) => new Option(year ? `${name} (${from.slice(0, 4)})` : name, id))); node.label = label; return node; };
-  $("editCamera").replaceChildren(new Option("Automatic, by year", ""), group("On sale by then", out), ...(later.length ? [group("Not out yet on that date", later, true)] : []));
+  $("editCamera").replaceChildren(new Option(snapped?.byChance ? `Automatic: ${CAMERA_PHONES[snapped.camera].name}` : "Automatic, by year", ""), group("On sale by then", out), ...(later.length ? [group("Not out yet on that date", later, true)] : []));
   $("editCamera").value = CAMERA_PHONES[chosen] ? chosen : "";
 }
 // Only what that phone's own camera app offered. Without a choice there is no menu.
 function showSizes(snapped) {
-  const own = CAMERA_PHONES[snapped?.camera], all = own ? sizesOf(own).map(([w, h]) => sizeOf(own, `${h}x${w}`)) : [];
+  const own = !snapped?.byChance && CAMERA_PHONES[snapped?.camera], all = own ? sizesOf(own).map(([w, h]) => sizeOf(own, `${h}x${w}`)) : [];
   $("editSize").replaceChildren(...all.map(({ id, w, h, label, unsure }) => new Option(`${label ? `${label}, ` : ""}${h} × ${w}${unsure ? " (not certain)" : ""}`, id)));
   if (own) $("editSize").value = snapped.size;
   $("sizeRow").classList.toggle("none", all.length < 2);
 }
 const MODE_NAMES = { one: "Single photo", hdr: "HDR", night: "Night mode" };
 function showModes(snapped) {
-  const own = CAMERA_PHONES[snapped?.camera], all = own ? modesOf(own) : [];
+  const own = !snapped?.byChance && CAMERA_PHONES[snapped?.camera], all = own ? modesOf(own) : [];
   $("editMode").replaceChildren(...all.map(id => new Option(MODE_NAMES[id], id)));
   if (own) $("editMode").value = snapped.flash && own.flash !== 0 ? "one" : modeOf(own, snapped.mode) || "one";
   $("modeRow").classList.toggle("none", all.length < 2);
